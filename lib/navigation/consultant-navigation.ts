@@ -10,6 +10,7 @@ export type ConsultantNavigationItem = {
     | "labs"
     | "monitoring"
     | "organization"
+    | "programmes"
     | "billing"
     | "pcq"
     | "clinical-rules"
@@ -22,69 +23,9 @@ export type ConsultantNavigationItem = {
 
 export const consultantMainNavigation: ConsultantNavigationItem[] = [
   {
-    label: "Today's Queue",
+    label: "Overview",
     href: "/consultant/dashboard",
     icon: "dashboard",
-  },
-  {
-    label: "Diabetes Cohort",
-    href: "/consultant/patients",
-    icon: "patients",
-  },
-  {
-    label: "Care Programmes",
-    href: "/consultant/programmes",
-    icon: "organization",
-  },
-  {
-    label: "Monitoring Ops",
-    href: "/consultant/monitoring",
-    icon: "monitoring",
-  },
-  {
-    label: "Alert Work Queue",
-    href: "/consultant/monitoring/alerts",
-    icon: "clinical-rules",
-  },
-  {
-    label: "Consultation Payments",
-    href: "/consultant/payments",
-    icon: "billing",
-  },
-  {
-    label: "Programme Billing",
-    href: "/consultant/billing",
-    icon: "billing",
-  },
-  {
-    label: "Programme Reports",
-    href: "/consultant/reports",
-    icon: "monitoring",
-  },
-  {
-    label: "Baseline Templates",
-    href: "/consultant/pcq",
-    icon: "pcq",
-  },
-  {
-    label: "Labs",
-    href: "/consultant/labs",
-    icon: "labs",
-  },
-  {
-    label: "Prescriptions",
-    href: "/consultant/prescriptions",
-    icon: "prescriptions",
-  },
-  {
-    label: "Care Team Messages",
-    href: "/consultant/messages",
-    icon: "messages",
-  },
-  {
-    label: "Appointments",
-    href: "/consultant/appointments",
-    icon: "appointments",
   },
   {
     label: "Consultations",
@@ -92,9 +33,51 @@ export const consultantMainNavigation: ConsultantNavigationItem[] = [
     icon: "consultations",
   },
   {
-    label: "Organization",
-    href: "/consultant/organization",
-    icon: "organization",
+    label: "Care Programmes",
+    href: "/consultant/programmes",
+    icon: "pcq",
+  },
+  {
+    label: "Monitoring",
+    href: "/consultant/monitoring",
+    icon: "monitoring",
+  },
+  {
+    label: "Care Team Messages",
+    href: "/consultant/messages",
+    icon: "messages",
+  },
+  { label: "Patients", href: "/consultant/patients", icon: "patients" },
+];
+
+export const consultantMoreNavigation: ConsultantNavigationItem[] = [
+  {
+    label: "Appointment bookings",
+    href: "/consultant/appointments",
+    icon: "appointments",
+  },
+  {
+    label: "Alert work queue",
+    href: "/consultant/monitoring/alerts",
+    icon: "clinical-rules",
+  },
+  {
+    label: "Consultation payments",
+    href: "/consultant/payments",
+    icon: "billing",
+  },
+  { label: "Programme billing", href: "/consultant/billing", icon: "billing" },
+  {
+    label: "Programme reports",
+    href: "/consultant/reports",
+    icon: "monitoring",
+  },
+  { label: "Baseline templates", href: "/consultant/pcq", icon: "pcq" },
+  { label: "Labs", href: "/consultant/labs", icon: "labs" },
+  {
+    label: "Prescriptions",
+    href: "/consultant/prescriptions",
+    icon: "prescriptions",
   },
   {
     label: "Notifications",
@@ -119,26 +102,32 @@ export const consultantSecondaryNavigation: ConsultantNavigationItem[] = [
     href: "/consultant/clinical-rules",
     icon: "clinical-rules",
   },
-  {
-    label: "Settings",
-    href: "/consultant/settings",
-    icon: "settings",
-  },
 ];
 
 const consultantNavigation = [
   ...consultantMainNavigation,
+  ...consultantMoreNavigation,
   ...consultantSecondaryNavigation,
 ];
 
 export function isConsultantRouteActive(pathname: string, href: string) {
-  return pathname === href || pathname.startsWith(`${href}/`);
+  const matches = (candidate: string) =>
+    pathname === candidate || pathname.startsWith(`${candidate}/`);
+  if (!matches(href)) return false;
+  return !consultantNavigation.some(
+    (item) =>
+      item.href !== href &&
+      item.href.length > href.length &&
+      matches(item.href),
+  );
 }
 
 export function getConsultantPageTitle(pathname: string) {
-  const matchedItem = consultantNavigation.find((item) =>
-    isConsultantRouteActive(pathname, item.href),
-  );
+  const matchedItem = consultantNavigation
+    .filter(
+      (item) => pathname === item.href || pathname.startsWith(`${item.href}/`),
+    )
+    .sort((left, right) => right.href.length - left.href.length)[0];
 
   return matchedItem?.label ?? "Consultant";
 }

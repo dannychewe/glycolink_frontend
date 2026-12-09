@@ -10,6 +10,7 @@ import {
 } from "@/lib/consultant/notifications-graphql";
 import { ConsultantNotificationTypeBadge } from "@/components/consultant/notifications/ConsultantNotificationTypeBadge";
 import { Button } from "@/components/ui/button";
+import { getGraphQLErrorMessage } from "@/lib/auth/session";
 
 const PAGE_SIZE = 20;
 
@@ -80,8 +81,9 @@ export function ConsultantNotificationsPageView() {
 
   if (error) {
     return (
-      <div className="rounded-xl border border-warning/30 bg-warning/5 px-4 py-4 text-sm text-warning">
-        Unable to load notifications.
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-danger/20 bg-danger/5 px-4 py-4 text-sm">
+        <p role="alert" className="text-danger">{getGraphQLErrorMessage(error, "We couldn’t load notifications.")}</p>
+        <Button type="button" size="sm" variant="secondary" disabled={loading} onClick={() => void refetch()}>Try again</Button>
       </div>
     );
   }

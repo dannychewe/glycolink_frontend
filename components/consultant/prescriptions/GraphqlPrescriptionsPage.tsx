@@ -5,6 +5,7 @@ import { Pill } from "lucide-react";
 import { ACTIVE_MEDICATIONS_QUERY } from "@/lib/consultant/prescriptions-graphql";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { getGraphQLErrorMessage } from "@/lib/auth/session";
 import { FREQUENCY_OPTIONS, ROUTE_OPTIONS } from "@/lib/consultant/prescriptions-graphql";
 
 type ActiveMedication = {
@@ -45,7 +46,7 @@ function statusVariant(status: string): "success" | "danger" | "secondary" {
 }
 
 export function GraphqlPrescriptionsPage() {
-  const { data, loading, error } = useQuery<{ activeMedications: ActiveMedication[] }>(
+  const { data, loading, error, refetch } = useQuery<{ activeMedications: ActiveMedication[] }>(
     ACTIVE_MEDICATIONS_QUERY,
     { fetchPolicy: "network-only" },
   );
@@ -64,8 +65,9 @@ export function GraphqlPrescriptionsPage() {
 
   if (error) {
     return (
-      <div className="rounded-xl border border-warning/30 bg-warning/5 px-4 py-4 text-sm text-warning">
-        Unable to load active medications.
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-danger/20 bg-danger/5 px-4 py-4 text-sm">
+        <p role="alert" className="text-danger">{getGraphQLErrorMessage(error, "We couldn’t load active medications.")}</p>
+        <Button type="button" size="sm" variant="secondary" disabled={loading} onClick={() => void refetch()}>Try again</Button>
       </div>
     );
   }

@@ -23,6 +23,7 @@ import {
   type MonitoringGap,
 } from "@/lib/programmes/graphql";
 import { Icons } from "@/components/ui/icons";
+import { getGraphQLErrorMessage } from "@/lib/auth/session";
 
 type OverviewData = {
   clinicProgrammeDashboardOverview: ClinicProgrammeDashboardOverview;
@@ -134,9 +135,9 @@ export function ProgrammeMonitoringOperationsView() {
   if (overviewQuery.error || !overview) {
     return (
       <Panel>
-        <PanelBody className="flex items-center gap-3 text-warning">
-          <AlertTriangle className="size-5" />
-          <p className="text-sm">Unable to load programme monitoring operations.</p>
+        <PanelBody className="flex flex-wrap items-center justify-between gap-3">
+          <p role="alert" className="text-sm text-danger">{getGraphQLErrorMessage(overviewQuery.error, "We couldn’t load programme monitoring operations.")}</p>
+          <Button type="button" size="sm" variant="secondary" disabled={overviewQuery.loading} onClick={() => void overviewQuery.refetch()}>Try again</Button>
         </PanelBody>
       </Panel>
     );

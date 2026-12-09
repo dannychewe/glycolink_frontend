@@ -459,7 +459,7 @@ const TABS: Tab[] = ["Today", "Upcoming", "Completed"];
 export function GraphqlConsultantAppointmentsWorklist() {
   const [activeTab, setActiveTab] = useState<Tab>("Today");
 
-  const { data, loading, error } = useQuery<{ myAppointments: Appointment[] }>(MY_APPOINTMENTS_QUERY, {
+  const { data, loading, error, refetch } = useQuery<{ myAppointments: Appointment[] }>(MY_APPOINTMENTS_QUERY, {
     variables: { limit: 100 },
     fetchPolicy: "network-only",
   });
@@ -552,8 +552,9 @@ export function GraphqlConsultantAppointmentsWorklist() {
       </div>
 
       {error ? (
-        <div className="rounded-xl border border-warning/30 bg-warning/5 px-4 py-3 text-sm text-warning">
-          Unable to load appointments right now.
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-danger/20 bg-danger/5 px-4 py-3 text-sm">
+          <p role="alert" className="text-danger">{getGraphQLErrorMessage(error, "We couldn’t load appointments.")}</p>
+          <Button type="button" size="sm" variant="secondary" disabled={loading} onClick={() => void refetch()}>Try again</Button>
         </div>
       ) : null}
 

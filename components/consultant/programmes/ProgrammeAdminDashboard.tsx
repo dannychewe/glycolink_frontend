@@ -52,6 +52,7 @@ import { SearchableSelector } from "@/components/ui/searchable-selector";
 import { Select } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { useAuth } from "@/features/auth/auth-context";
+import { getGraphQLErrorMessage } from "@/lib/auth/session";
 import { CONSULTANT_CLIENTS_QUERY } from "@/lib/consultant/clients-graphql";
 import {
   labelForChoice,
@@ -64,7 +65,7 @@ import {
   DELETE_CARE_PROGRAMME_MUTATION,
   CARE_PLAN_PROGRAMMES_QUERY,
   CARE_PROGRAMME_QUERY,
-  CLINIC_CARE_PROGRAMMES_QUERY,
+  CONSULTANT_CARE_PROGRAMMES_QUERY,
   CLINIC_PROGRAMME_ENROLMENTS_QUERY,
   CLINIC_PROGRAMME_SCHEDULE_QUERY,
   CREATE_CARE_PLAN_PROGRAMME_ITEM_MUTATION,
@@ -104,7 +105,7 @@ import {
 import { hasProgrammePermission } from "@/lib/programmes/permissions";
 
 type ProgrammesData = {
-  clinicCareProgrammes: CareProgramme[];
+  myCareProgrammes: CareProgramme[];
 };
 
 type ProgrammeData = {
@@ -479,8 +480,7 @@ function mealAlternativePayload(alternative: ProgrammeMealAlternativeForm, index
 }
 
 function mapError(error: unknown) {
-  if (error instanceof Error) return error.message;
-  return "Programme request failed.";
+  return getGraphQLErrorMessage(error, "We couldn’t complete that programme request. Please try again.");
 }
 
 function formatDate(value: string | null | undefined) {
@@ -1639,40 +1639,9 @@ function ProgrammePlanSummaryPanel({ programme }: { programme: CareProgramme }) 
       {items.length === 0 ? (
         <PanelEmpty>No programme milestones configured.</PanelEmpty>
       ) : (
-        <div className="overflow-x-auto">
-          <table className="w-full min-w-[540px] text-left text-sm">
-            <thead className="bg-background text-xs text-muted">
-              <tr>
-                <th scope="col" className="px-5 py-3 font-medium">
-                  Day
-                </th>
-                <th scope="col" className="px-5 py-3 font-medium">
-                  Milestone
-                </th>
-                <th scope="col" className="px-5 py-3 font-medium">
-                  Type
-                </th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-border">
-              {items.map((item) => (
-                <tr key={item.id}>
-                  <td className="whitespace-nowrap px-5 py-4">
-                    {item.day}
-                    {item.endDay ? ` - ${item.endDay}` : ""}
-                  </td>
-                  <td className="px-5 py-4">
-                    <p className="font-medium">{item.title}</p>
-                    {item.description ? (
-                      <p className="mt-1 break-words text-xs text-muted">{item.description}</p>
-                    ) : null}
-                  </td>
-                  <td className="px-5 py-4 text-muted">{calendarEventLabel(item.eventType)}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+        <ul className="divide-y divide-border">
+          {items.map((item) => <li key={item.id} className="flex flex-wrap items-start justify-between gap-3 py-4"><div className="min-w-0"><p className="font-medium">{item.title}</p>{item.description ? <p className="mt-1 break-words text-xs text-muted">{item.description}</p> : null}</div><div className="shrink-0 text-right text-xs text-muted"><p>Day {item.day}{item.endDay ? ` – ${item.endDay}` : ""}</p><p className="mt-1">{calendarEventLabel(item.eventType)}</p></div></li>)}
+        </ul>
       )}
     </Panel>
   );
@@ -1959,15 +1928,14 @@ function ProgrammesListView() {
   const canManage = hasProgrammePermission(user, "programme.manage");
   const [search, setSearch] = useState("");
   const [status, setStatus] = useState("ALL");
-  const [clinic, setClinic] = useState("ALL");
   const [enrolmentFilter, setEnrolmentFilter] = useState("ALL");
   const [sort, setSort] = useState("NAME");
   const [page, setPage] = useState(1);
-  const programmesQuery = useQuery<ProgrammesData>(CLINIC_CARE_PROGRAMMES_QUERY, {
+  const programmesQuery = useQuery<ProgrammesData>(CONSULTANT_CARE_PROGRAMMES_QUERY, {
     fetchPolicy: "cache-and-network",
     notifyOnNetworkStatusChange: true,
   });
-  const programmes = programmesQuery.data?.clinicCareProgrammes ?? [];
+  const programmes = programmesQuery.data?.myCareProgrammes ?? [];
   const statusTabs = [
     { key: "ALL", label: "All" },
     { key: "ACTIVE", label: "Active" },
@@ -1975,28 +1943,16 @@ function ProgrammesListView() {
     { key: "PAUSED", label: "Paused" },
     { key: "ARCHIVED", label: "Archived" },
   ];
-  const clinicOptions = Array.from(
-    new Map(
-      programmes.map((programme) => [
-        programme.organization?.id ?? "UNASSIGNED",
-        {
-          value: programme.organization?.id ?? "UNASSIGNED",
-          label: programme.organization?.name ?? "No organization",
-        },
-      ]),
-    ).values(),
-  ).sort((left, right) => left.label.localeCompare(right.label));
   const hasFilters = Boolean(
-    search || status !== "ALL" || clinic !== "ALL" || enrolmentFilter !== "ALL" || sort !== "NAME",
+    search || status !== "ALL" || enrolmentFilter !== "ALL" || sort !== "NAME",
   );
   const filtered = programmes
     .filter((programme) => {
       const open = programme.status === "ACTIVE" && programme.enrolmentOpen;
       return (
         (status === "ALL" || programme.status === status) &&
-        (clinic === "ALL" || (programme.organization?.id ?? "UNASSIGNED") === clinic) &&
         (enrolmentFilter === "ALL" || (enrolmentFilter === "OPEN" ? open : !open)) &&
-        [programme.name, programme.code, programme.organization?.name].some((value) =>
+        [programme.name, programme.code].some((value) =>
           value?.toLowerCase().includes(search.trim().toLowerCase()),
         )
       );
@@ -2020,7 +1976,6 @@ function ProgrammesListView() {
   function resetFilters() {
     setSearch("");
     setStatus("ALL");
-    setClinic("ALL");
     setEnrolmentFilter("ALL");
     setSort("NAME");
     setPage(1);
@@ -2101,7 +2056,7 @@ function ProgrammesListView() {
           <Search className="pointer-events-none absolute left-3 top-3.5 size-4 text-muted" />
           <Input
             aria-label="Search care programmes"
-            placeholder="Search programme, code, or organization"
+            placeholder="Search programme or code"
             value={search}
             onChange={(event) => {
               setSearch(event.target.value);
@@ -2110,18 +2065,6 @@ function ProgrammesListView() {
             className="pl-9"
           />
         </div>
-        {clinicOptions.length > 1 ? (
-          <Select
-            aria-label="Filter by organization"
-            className="w-full sm:w-48"
-            value={clinic}
-            options={[{ value: "ALL", label: "All organizations" }, ...clinicOptions]}
-            onChange={(event) => {
-              setClinic(event.target.value);
-              setPage(1);
-            }}
-          />
-        ) : null}
         <Select
           aria-label="Filter by enrolment availability"
           className="w-full sm:w-48"
@@ -2174,12 +2117,13 @@ function ProgrammesListView() {
         {programmesQuery.error ? (
           <div className="space-y-3 border-y border-border py-8 text-center">
             <p role="alert" className="text-sm text-danger">
-              Unable to load care programmes.
+              {mapError(programmesQuery.error)}
             </p>
             <Button
               type="button"
               size="sm"
               variant="secondary"
+              disabled={programmesQuery.loading}
               onClick={() => void programmesQuery.refetch()}
             >
               <RefreshCw className="size-4" />
@@ -2209,116 +2153,9 @@ function ProgrammesListView() {
             ) : null}
           </div>
         ) : (
-          <div
-            role="region"
-            aria-label="Care programmes table"
-            tabIndex={0}
-            className="overflow-x-auto border-y border-border focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/30"
-          >
-            <table className="w-full min-w-[960px] table-fixed text-left text-sm">
-              <caption className="sr-only">Care programmes matching the selected filters</caption>
-              <colgroup>
-                <col />
-                <col className="w-32" />
-                <col className="w-52" />
-                <col className="w-28" />
-                <col className="w-32" />
-                <col className="w-36" />
-              </colgroup>
-              <thead className="border-b border-border bg-background/80 text-xs text-muted">
-                <tr>
-                  {["Programme", "Status", "Dates", "Duration", "Enrolment", "Actions"].map(
-                    (label) => (
-                      <th key={label} scope="col" className="px-4 py-3.5 font-semibold first:pl-5">
-                        {label === "Actions" ? <span className="sr-only">{label}</span> : label}
-                      </th>
-                    ),
-                  )}
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-border/60 bg-surface">
-                {visibleProgrammes.map((programme) => (
-                  <tr
-                    key={programme.id}
-                    className="group align-middle transition-colors even:bg-background/30 hover:bg-primary/5 focus-within:bg-primary/5"
-                  >
-                    <td className="border-l-2 border-transparent py-4 pl-5 pr-4 group-hover:border-primary/50 group-focus-within:border-primary/50">
-                      <Button
-                        href={`/consultant/programmes/${programme.id}`}
-                        variant="ghost"
-                        size="sm"
-                        className="h-auto max-w-full justify-start rounded-sm whitespace-normal break-words p-0 text-left font-semibold leading-5 text-ink hover:bg-transparent hover:text-primary hover:underline"
-                      >
-                        {programme.name}
-                      </Button>
-                      <p className="mt-1.5 break-words font-mono text-xs text-muted">
-                        {programme.code}
-                      </p>
-                    </td>
-                    <td className="px-4 py-4">
-                      <Badge
-                        variant={statusVariant(programme.status)}
-                        className="gap-1.5 rounded-md px-2 py-1 tracking-normal"
-                      >
-                        <span
-                          aria-hidden="true"
-                          className="size-1.5 shrink-0 rounded-full bg-current"
-                        />
-                        {titleCase(programme.status)}
-                      </Badge>
-                    </td>
-                    <td className="px-4 py-4 text-xs tabular-nums">
-                      <dl className="grid grid-cols-[2rem_minmax(0,1fr)] gap-x-2 gap-y-1.5">
-                        <dt className="text-muted">Start</dt>
-                        <dd className="break-words text-text">
-                          {programme.startsAt ? formatDate(programme.startsAt) : "Not set"}
-                        </dd>
-                        <dt className="text-muted">End</dt>
-                        <dd className="break-words text-text">
-                          {programme.endsAt ? formatDate(programme.endsAt) : "Not set"}
-                        </dd>
-                      </dl>
-                    </td>
-                    <td className="px-4 py-4 text-text">
-                      {programme.defaultDurationDays ? (
-                        <>
-                          <span className="font-medium tabular-nums">
-                            {programme.defaultDurationDays}
-                          </span>
-                          <span className="ml-1 text-xs text-muted">days</span>
-                        </>
-                      ) : (
-                        <span className="text-xs text-muted">Open-ended</span>
-                      )}
-                    </td>
-                    <td className="px-4 py-4">
-                      {programme.status === "ACTIVE" && programme.enrolmentOpen ? (
-                        <span className="inline-flex items-center gap-1.5 text-xs font-medium text-success">
-                          <CheckCircle2 aria-hidden="true" className="size-3.5 shrink-0" />
-                          Open
-                        </span>
-                      ) : (
-                        <span className="inline-flex items-center gap-1.5 text-xs text-muted">
-                          <Circle aria-hidden="true" className="size-3.5 shrink-0" />
-                          Closed
-                        </span>
-                      )}
-                    </td>
-                    <td className="px-4 py-4 text-right">
-                      <Button
-                        href={`/consultant/programmes/${programme.id}`}
-                        variant="secondary"
-                        size="sm"
-                        aria-label={`View details for ${programme.name}`}
-                      >
-                        View details
-                      </Button>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+          <ul role="region" aria-label="Care programmes" className="divide-y divide-border border-y border-border bg-surface">
+            {visibleProgrammes.map((programme) => <li key={programme.id} className="space-y-3 px-4 py-4 sm:px-5"><div className="flex flex-wrap items-start justify-between gap-3"><div className="min-w-0"><Button href={`/consultant/programmes/${programme.id}`} variant="ghost" size="sm" className="h-auto max-w-full justify-start whitespace-normal break-words p-0 text-left font-semibold leading-5 text-ink hover:bg-transparent hover:text-primary hover:underline">{programme.name}</Button><p className="mt-1 break-words font-mono text-xs text-muted">{programme.code}</p></div><Badge variant={statusVariant(programme.status)} className="gap-1.5 rounded-md px-2 py-1 tracking-normal"><span aria-hidden="true" className="size-1.5 shrink-0 rounded-full bg-current" />{titleCase(programme.status)}</Badge></div><dl className="grid grid-cols-2 gap-3 text-xs sm:grid-cols-4"><div><dt className="text-muted">Starts</dt><dd className="mt-1 tabular-nums text-text">{programme.startsAt ? formatDate(programme.startsAt) : "Not set"}</dd></div><div><dt className="text-muted">Ends</dt><dd className="mt-1 tabular-nums text-text">{programme.endsAt ? formatDate(programme.endsAt) : "Not set"}</dd></div><div><dt className="text-muted">Duration</dt><dd className="mt-1 text-text">{programme.defaultDurationDays ? `${programme.defaultDurationDays} days` : "Open-ended"}</dd></div><div><dt className="text-muted">Enrolment</dt><dd className={programme.status === "ACTIVE" && programme.enrolmentOpen ? "mt-1 font-medium text-success" : "mt-1 text-muted"}>{programme.status === "ACTIVE" && programme.enrolmentOpen ? "Open" : "Closed"}</dd></div></dl><div className="flex justify-end"><Button href={`/consultant/programmes/${programme.id}`} variant="secondary" size="sm">View details</Button></div></li>)}
+          </ul>
         )}
         {!programmesQuery.error && programmesQuery.data ? (
           <footer className="flex flex-wrap items-center justify-between gap-3 py-3">
@@ -2634,35 +2471,12 @@ function ProgrammeSharedPlansPanel({
           </p>
         ) : null}
         {creating || editingPlan ? (
-          <DetailModal
-            title={activePlan
-              ? `Edit ${isMeal ? "meal plan" : isExercise ? "exercise plan" : "care plan"}`
-              : `New ${isMeal ? "meal plan" : isExercise ? "exercise plan" : "care plan"}`}
-            subtitle={planTitleForType(normalizedPlanType)}
-            onClose={closeEditor}
-            footer={
-              <div className="flex flex-wrap justify-end gap-2">
-                <Button
-                  type="button"
-                  size="sm"
-                  variant="secondary"
-                  disabled={saving}
-                  onClick={closeEditor}
-                >
-                  Cancel
-                </Button>
-                <Button
-                  type="submit"
-                  form={`${normalizedPlanType}-plan-editor`}
-                  size="sm"
-                  disabled={!canManage || saving || !valid}
-                >
-                  <Save className="size-4" />
-                  {saving ? "Saving..." : activePlan ? "Save changes" : "Create plan"}
-                </Button>
-              </div>
-            }
-          >
+          <section className="fixed inset-0 z-50 flex flex-col overflow-hidden bg-background" aria-labelledby="programme-plan-editor-title">
+            <header className="sticky top-0 z-10 flex flex-wrap items-center justify-between gap-3 border-b border-border bg-surface px-4 py-3 sm:px-8">
+              <div className="flex min-w-0 items-center gap-3"><Button type="button" size="sm" variant="secondary" disabled={saving} onClick={closeEditor}>Back</Button><div className="min-w-0"><h2 id="programme-plan-editor-title" className="truncate text-base font-semibold">{activePlan ? "Edit plan" : "Create plan"}</h2><p className="truncate text-xs text-muted">{planTitleForType(normalizedPlanType)}</p></div></div>
+              <Button type="submit" form={`${normalizedPlanType}-plan-editor`} size="sm" disabled={!canManage || saving || !valid}><Save className="size-4" />{saving ? "Saving..." : activePlan ? "Save changes" : "Create plan"}</Button>
+            </header>
+            <main className="min-h-0 flex-1 overflow-y-auto px-4 py-6 sm:px-8"><div className="mx-auto w-full max-w-4xl">
             <form
               id={`${normalizedPlanType}-plan-editor`}
               onSubmit={(event) => void handleSave(event)}
@@ -3107,11 +2921,15 @@ function ProgrammeSharedPlansPanel({
                   </div>
                 ) : null}
               </fieldset>
-            </form>
-          </DetailModal>
+              </form>
+            </div></main>
+          </section>
         ) : null}
         {plansQuery.error ? (
-          <PanelEmpty>Unable to load plans. Please refresh.</PanelEmpty>
+          <div className="flex flex-col items-center gap-3 py-8 text-center">
+            <p role="alert" className="text-sm text-danger">{mapError(plansQuery.error)}</p>
+            <Button type="button" size="sm" variant="secondary" disabled={plansQuery.loading} onClick={() => void plansQuery.refetch()}><RefreshCw className="size-4" /> Try again</Button>
+          </div>
         ) : plans.length === 0 ? (
           <PanelEmpty className="rounded-lg border border-dashed border-border">
             {plansQuery.loading
@@ -3448,7 +3266,10 @@ function ProgrammeCohortsPanel({ programmeId, canManage }: { programmeId: string
           <p role="alert" className="mb-3 text-sm text-danger">{error}</p>
         ) : null}
         {cohortsQuery.error ? (
-          <PanelEmpty>Unable to load cohorts. Please refresh.</PanelEmpty>
+          <div className="flex flex-col items-center gap-3 py-8 text-center">
+            <p role="alert" className="text-sm text-danger">{mapError(cohortsQuery.error)}</p>
+            <Button type="button" size="sm" variant="secondary" disabled={cohortsQuery.loading} onClick={() => void cohortsQuery.refetch()}><RefreshCw className="size-4" /> Try again</Button>
+          </div>
         ) : cohorts.length === 0 ? (
           <PanelEmpty className="rounded-lg border border-dashed border-border">
             {cohortsQuery.loading
@@ -3456,85 +3277,9 @@ function ProgrammeCohortsPanel({ programmeId, canManage }: { programmeId: string
               : "No cohorts created yet. Create a cohort to group patients by intake period."}
           </PanelEmpty>
         ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full min-w-[700px] text-left text-sm">
-              <thead className="bg-background text-xs text-muted">
-                <tr>
-                  {["Label", "Status", "Dates", "Capacity", "Enrolled", ""].map((h) => (
-                    <th key={h} className="px-4 py-3 font-medium" scope="col">{h}</th>
-                  ))}
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-border">
-                {cohorts.map((cohort) => {
-                  const actions = cohortStatusActions(cohort.status);
-                  return (
-                    <tr key={cohort.id}>
-                      <td className="max-w-48 break-words px-4 py-3 font-medium">{cohort.label}</td>
-                      <td className="px-4 py-3">
-                        <Badge variant={statusVariant(cohort.status)}>{titleCase(cohort.status)}</Badge>
-                      </td>
-                      <td className="px-4 py-3 text-muted">
-                        {formatDateRange(cohort.startsAt, cohort.endsAt)}
-                        {cohort.durationMonths ? ` (${cohort.durationMonths}mo)` : ""}
-                      </td>
-                      <td className="px-4 py-3 tabular-nums">
-                        {cohort.maxCapacity != null ? cohort.maxCapacity : "Unlimited"}
-                      </td>
-                      <td className="px-4 py-3 tabular-nums">
-                        {cohort.enrolledCount ?? 0}
-                        {cohort.spotsRemaining != null ? ` / ${cohort.maxCapacity}` : ""}
-                      </td>
-                      <td className="px-4 py-3">
-                        <div className="flex gap-1">
-                          {actions.map((a) => (
-                            <Button
-                              key={a.action}
-                              type="button"
-                              size="sm"
-                              variant="secondary"
-                              disabled={!canManage || saving}
-                              onClick={() => void handleLifecycle(cohort.id, a.action)}
-                            >
-                              {a.label}
-                            </Button>
-                          ))}
-                          {cohort.status.toUpperCase() === "DRAFT" ? (
-                            <Button
-                              type="button"
-                              size="sm"
-                              variant="ghost"
-                              title="Edit cohort"
-                              disabled={!canManage || saving}
-                              onClick={() => openEdit(cohort)}
-                            >
-                              <Pencil className="size-4" />
-                            </Button>
-                          ) : null}
-                          {!["COMPLETED", "CANCELLED"].includes(cohort.status.toUpperCase()) ? (
-                            <Button
-                              type="button"
-                              size="sm"
-                              variant="ghost"
-                              title="Cancel cohort"
-                              disabled={!canManage || saving}
-                              onClick={() => {
-                                setError(null);
-                                setCancelReason("");
-                                setCancellingId(cohort.id);
-                              }}
-                            >
-                              <X className="size-4 text-danger" />
-                            </Button>
-                          ) : null}
-                        </div>
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
+          <ul className="divide-y divide-border">
+            {cohorts.map((cohort) => { const actions = cohortStatusActions(cohort.status); return <li key={cohort.id} className="space-y-3 py-4 first:pt-0 last:pb-0"><div className="flex flex-wrap items-start justify-between gap-3"><div className="min-w-0"><h3 className="break-words font-semibold">{cohort.label}</h3><p className="mt-1 text-sm text-muted">{formatDateRange(cohort.startsAt, cohort.endsAt)}{cohort.durationMonths ? ` · ${cohort.durationMonths} months` : ""}</p></div><Badge variant={statusVariant(cohort.status)}>{titleCase(cohort.status)}</Badge></div><dl className="grid grid-cols-2 gap-3 text-sm sm:max-w-md"><div><dt className="text-xs text-muted">Enrolled</dt><dd className="mt-1 font-medium tabular-nums">{cohort.enrolledCount ?? 0}{cohort.maxCapacity != null ? ` / ${cohort.maxCapacity}` : ""}</dd></div><div><dt className="text-xs text-muted">Capacity</dt><dd className="mt-1 font-medium">{cohort.maxCapacity != null ? cohort.maxCapacity : "Unlimited"}</dd></div></dl><div className="flex flex-wrap gap-2">{actions.map((a) => <Button key={a.action} type="button" size="sm" variant="secondary" disabled={!canManage || saving} onClick={() => void handleLifecycle(cohort.id, a.action)}>{a.label}</Button>)}{cohort.status.toUpperCase() === "DRAFT" ? <Button type="button" size="sm" variant="ghost" title="Edit cohort" disabled={!canManage || saving} onClick={() => openEdit(cohort)}><Pencil className="size-4" /><span className="sr-only">Edit cohort</span></Button> : null}{!["COMPLETED", "CANCELLED"].includes(cohort.status.toUpperCase()) ? <Button type="button" size="sm" variant="ghost" title="Cancel cohort" disabled={!canManage || saving} onClick={() => { setError(null); setCancelReason(""); setCancellingId(cohort.id); }}><X className="size-4 text-danger" /><span className="sr-only">Cancel cohort</span></Button> : null}</div></li>; })}
+          </ul>
         )}
       </PanelBody>
 
@@ -3727,7 +3472,7 @@ function ProgrammeDetailsView({ programmeId }: { programmeId: string }) {
         id: data.deleteCareProgramme.deletedId,
       });
       if (cacheId) cache.evict({ id: cacheId });
-      cache.evict({ id: "ROOT_QUERY", fieldName: "clinicCareProgrammes" });
+      cache.evict({ id: "ROOT_QUERY", fieldName: "myCareProgrammes" });
       cache.gc();
     },
   });
@@ -3823,7 +3568,7 @@ function ProgrammeDetailsView({ programmeId }: { programmeId: string }) {
       <div
         role="tablist"
         aria-label="Programme sections"
-        className="flex gap-1 overflow-x-auto border-b border-border"
+        className="flex flex-wrap gap-1 border-b border-border"
       >
         {programmePlanTabs.map((tab, index) => (
           <button
@@ -3907,6 +3652,22 @@ function ProgrammeDetailsView({ programmeId }: { programmeId: string }) {
                     </div>
                   ))}
               </dl>
+              {canManageProgrammes ? (
+                <div className="mt-6 flex flex-wrap gap-2 border-t border-border pt-5">
+                  <Button type="button" size="sm" variant="secondary" onClick={() => setActiveTab("cohorts")}>
+                    <CalendarRange className="size-4" />
+                    Manage cohorts
+                  </Button>
+                  <Button type="button" size="sm" variant="secondary" onClick={() => setActiveTab("meal")}>
+                    <Utensils className="size-4" />
+                    Meal plans
+                  </Button>
+                  <Button type="button" size="sm" variant="secondary" onClick={() => setActiveTab("exercise")}>
+                    <Dumbbell className="size-4" />
+                    Exercise plans
+                  </Button>
+                </div>
+              ) : null}
             </PanelBody>
           </Panel>
         ) : null}
@@ -3984,7 +3745,10 @@ function ProgrammeDetailsView({ programmeId }: { programmeId: string }) {
                 </div>
               </PanelBody>
               {enrolmentsQuery.error ? (
-                <PanelEmpty>Unable to load patients. Please refresh.</PanelEmpty>
+                <div className="flex flex-col items-center gap-3 py-8 text-center">
+                  <p role="alert" className="text-sm text-danger">{mapError(enrolmentsQuery.error)}</p>
+                  <Button type="button" size="sm" variant="secondary" disabled={enrolmentsQuery.loading} onClick={() => void enrolmentsQuery.refetch()}><RefreshCw className="size-4" /> Try again</Button>
+                </div>
               ) : filteredEnrolments.length === 0 ? (
                 <PanelEmpty>
                   {enrolmentsQuery.loading
@@ -3994,62 +3758,9 @@ function ProgrammeDetailsView({ programmeId }: { programmeId: string }) {
                       : "No patients enrolled yet."}
                 </PanelEmpty>
               ) : (
-                <div className="overflow-x-auto">
-                  <table className="w-full min-w-[720px] text-left text-sm">
-                    <thead className="bg-background text-xs text-muted">
-                      <tr>
-                        {[
-                          "Patient",
-                          "Status",
-                          "Lead clinician",
-                          "Clinical plan",
-                          "Shared plans",
-                          "",
-                        ].map((label) => (
-                          <th key={label} className="px-4 py-3 font-medium" scope="col">
-                            {label}
-                          </th>
-                        ))}
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y divide-border">
-                      {filteredEnrolments.map((enrolment) => (
-                        <tr key={enrolment.id}>
-                          <td className="max-w-60 break-words px-4 py-3 font-medium">
-                            {enrolment.patient.fullName ??
-                              enrolment.patient.email ??
-                              enrolment.patient.id}
-                          </td>
-                          <td className="px-4 py-3">
-                            <Badge variant={statusVariant(enrolment.status)}>
-                              {titleCase(enrolment.status)}
-                            </Badge>
-                          </td>
-                          <td className="px-4 py-3 text-muted">
-                            {enrolment.leadProvider?.displayName ?? "Unassigned"}
-                          </td>
-                          <td className="px-4 py-3">
-                            {enrolment.carePlanReady ? "Ready" : "Pending"}
-                          </td>
-                          <td className="px-4 py-3">
-                            {enrolment.hasSharedPlanAccess ? "Access active" : "Locked"}
-                          </td>
-                          <td className="px-4 py-3">
-                            <Button
-                              type="button"
-                              size="sm"
-                              variant="secondary"
-                              onClick={() => setSelectedEnrolmentId(enrolment.id)}
-                            >
-                              <Eye className="size-4" />
-                              Manage
-                            </Button>
-                          </td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
+                <ul className="divide-y divide-border">
+                    {filteredEnrolments.map((enrolment) => <li key={enrolment.id} className="space-y-3 py-4 first:pt-0 last:pb-0"><div className="flex flex-wrap items-start justify-between gap-3"><div className="min-w-0"><h3 className="break-words font-semibold">{enrolment.patient.fullName ?? enrolment.patient.email ?? enrolment.patient.id}</h3><p className="mt-1 text-sm text-muted">Lead clinician: {enrolment.leadProvider?.displayName ?? "Unassigned"}</p></div><Badge variant={statusVariant(enrolment.status)}>{titleCase(enrolment.status)}</Badge></div><dl className="grid grid-cols-2 gap-3 text-sm sm:max-w-md"><div><dt className="text-xs text-muted">Clinical plan</dt><dd className="mt-1">{enrolment.carePlanReady ? "Ready" : "Pending"}</dd></div><div><dt className="text-xs text-muted">Shared plans</dt><dd className="mt-1">{enrolment.hasSharedPlanAccess ? "Access active" : "Locked"}</dd></div></dl><div className="flex justify-end"><Button type="button" size="sm" variant="secondary" onClick={() => setSelectedEnrolmentId(enrolment.id)}><Eye className="size-4" /> Manage</Button></div></li>)}
+                  </ul>
               )}
             </Panel>
           )
@@ -4084,7 +3795,10 @@ function ProgrammeDetailsView({ programmeId }: { programmeId: string }) {
             {journeyView === "milestones" ? (
               <ProgrammePlanSummaryPanel programme={programme} />
             ) : scheduleQuery.error ? (
-              <PanelEmpty>Unable to load the patient schedule.</PanelEmpty>
+              <PanelEmpty>
+                <p role="alert" className="text-danger">{mapError(scheduleQuery.error)}</p>
+                <Button type="button" size="sm" variant="secondary" className="mt-3" disabled={scheduleQuery.loading} onClick={() => void scheduleQuery.refetch()}><RefreshCw className="size-4" /> Try again</Button>
+              </PanelEmpty>
             ) : scheduleQuery.loading ? (
               <PanelEmpty>Loading schedule...</PanelEmpty>
             ) : (

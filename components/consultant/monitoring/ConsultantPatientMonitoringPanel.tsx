@@ -888,56 +888,9 @@ export function ConsultantPatientMonitoringPanel({
         hidden={tab !== "readings"}
       >
         {recentReadings.length ? (
-          <div className="overflow-x-auto border border-border">
-            <table className="w-full min-w-[560px] table-fixed text-left text-sm">
-              <caption className="sr-only">Recent glucose readings</caption>
-              <colgroup>
-                <col />
-                <col className="w-28" />
-                <col className="w-24" />
-                <col className="w-28" />
-              </colgroup>
-              <thead className="bg-background text-xs text-muted">
-                <tr>
-                  {["Recorded", "Glucose", "Unit", "Status"].map((label) => (
-                    <th
-                      key={label}
-                      scope="col"
-                      className="px-4 py-3 font-semibold"
-                    >
-                      {label}
-                    </th>
-                  ))}
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-border">
-                {recentReadings.map((reading) => (
-                  <tr
-                    key={reading.id}
-                    className="even:bg-background/30 hover:bg-primary/5"
-                  >
-                    <td className="px-4 py-3.5 text-xs text-muted">
-                      {formatDateTime(reading.recordedAt)}
-                    </td>
-                    <td className="px-4 py-3.5 font-semibold tabular-nums">
-                      {num(reading.value)}
-                    </td>
-                    <td className="px-4 py-3.5 text-xs text-muted">
-                      {reading.unit ?? GLUCOSE_UNIT}
-                    </td>
-                    <td className="px-4 py-3.5">
-                      <Badge
-                        className="rounded-md tracking-normal"
-                        variant={tone(reading.flag)}
-                      >
-                        {titleCase(reading.flag)}
-                      </Badge>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+          <ul aria-label="Recent glucose readings" className="divide-y divide-border rounded-lg border border-border bg-surface">
+            {recentReadings.map((reading) => <li key={reading.id} className="flex flex-wrap items-center justify-between gap-3 px-4 py-3.5"><div><p className="text-xs text-muted">{formatDateTime(reading.recordedAt)}</p><p className="mt-1 font-semibold tabular-nums">{num(reading.value)} <span className="text-sm font-normal text-muted">{reading.unit ?? GLUCOSE_UNIT}</span></p></div><Badge className="rounded-md tracking-normal" variant={tone(reading.flag)}>{titleCase(reading.flag)}</Badge></li>)}
+          </ul>
         ) : (
           <p className="py-8 text-center text-sm text-muted">
             No recent readings shared.

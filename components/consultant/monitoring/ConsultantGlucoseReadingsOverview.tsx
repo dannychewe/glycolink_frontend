@@ -11,6 +11,8 @@ import {
   type ConsultantMonitoringOverviewItem,
 } from "@/lib/monitoring/graphql";
 import { cn } from "@/lib/utils/cn";
+import { Button } from "@/components/ui/button";
+import { getGraphQLErrorMessage } from "@/lib/auth/session";
 
 type OverviewData = {
   consultantMonitoringOverview: ConsultantMonitoringOverviewItem[];
@@ -61,7 +63,7 @@ function patientName(item: ConsultantMonitoringOverviewItem) {
 }
 
 export function ConsultantGlucoseReadingsOverview({ limit = 6, compact = false, showViewAll = true }: Props) {
-  const { data, loading, error } = useQuery<OverviewData>(CONSULTANT_MONITORING_OVERVIEW_QUERY, {
+  const { data, loading, error, refetch } = useQuery<OverviewData>(CONSULTANT_MONITORING_OVERVIEW_QUERY, {
     variables: { limit },
     fetchPolicy: "cache-and-network",
   });
@@ -79,7 +81,10 @@ export function ConsultantGlucoseReadingsOverview({ limit = 6, compact = false, 
       </PanelHeader>
 
       {error ? (
-        <PanelEmpty className="text-warning">Unable to load patient readings right now.</PanelEmpty>
+        <PanelEmpty>
+          <p role="alert" className="text-danger">{getGraphQLErrorMessage(error, "We couldn’t load patient readings.")}</p>
+          <Button type="button" size="sm" variant="secondary" className="mt-3" disabled={loading} onClick={() => void refetch()}>Try again</Button>
+        </PanelEmpty>
       ) : loading && items.length === 0 ? (
         <div className="divide-y divide-border">
           {Array.from({ length: compact ? 3 : 5 }).map((_, index) => (

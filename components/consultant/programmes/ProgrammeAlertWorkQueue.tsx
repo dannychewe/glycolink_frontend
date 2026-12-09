@@ -5,6 +5,7 @@ import { useMutation, useQuery } from "@apollo/client";
 import { AlertTriangle, CheckCircle2, ClipboardList, RotateCcw, Send, UserPlus, PhoneCall } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { getGraphQLErrorMessage } from "@/lib/auth/session";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { SearchableSelector } from "@/components/ui/searchable-selector";
@@ -492,9 +493,9 @@ export function ProgrammeAlertWorkQueue({ alertId }: { alertId?: string }) {
   if (queueQuery.error) {
     return (
       <Panel>
-        <PanelBody className="flex items-center gap-3 text-warning">
-          <AlertTriangle className="size-5" />
-          <p className="text-sm">Unable to load the clinical alert work queue.</p>
+        <PanelBody className="flex flex-wrap items-center justify-between gap-3">
+          <p role="alert" className="text-sm text-danger">{getGraphQLErrorMessage(queueQuery.error, "We couldn’t load the clinical alert work queue.")}</p>
+          <Button type="button" size="sm" variant="secondary" disabled={queueQuery.loading} onClick={() => void queueQuery.refetch()}>Try again</Button>
         </PanelBody>
       </Panel>
     );

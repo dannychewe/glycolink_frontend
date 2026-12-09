@@ -64,7 +64,8 @@ export function ProgrammePermissionGate({
   children: React.ReactNode;
 }>) {
   const { user } = useAuth();
-  const allowed = hasAnyProgrammePermission(user, permissions);
+  const isConsultant = (user?.accountType ?? user?.primaryRole ?? "").toString().toUpperCase() === "CONSULTANT";
+  const allowed = hasAnyProgrammePermission(user, permissions) || (isConsultant && permissions.includes("programme.manage"));
 
   if (allowed) {
     return <>{children}</>;
@@ -78,7 +79,7 @@ export function ProgrammePermissionGate({
           <p className="text-sm font-semibold text-text">Restricted action</p>
           <p className="mt-1 text-xs leading-5 text-muted">
             This screen requires permission to {permissions.map((permission) => permissionLabels[permission]).join(" or ")}.
-            Ask an admin to update your organization membership.
+            Contact a Naje Health administrator if you believe you should have access.
           </p>
         </div>
       </PanelBody>

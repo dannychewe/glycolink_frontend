@@ -615,6 +615,24 @@ export type ClinicProgrammeDashboardOverview = {
   metricDefinitionKeys?: string[];
 };
 
+export type ConsultantDashboardOverview = {
+  careProgrammesCount: number;
+  activePatientsCount: number;
+  todayConsultationsCount: number;
+  upcomingConsultationsCount: number;
+  openClinicalAlertsCount: number;
+  monitoringFollowUpsCount: number;
+  baselinesToReviewCount: number;
+  patientsRequiringAttentionCount: number;
+  asOf: DateTimeString;
+};
+
+export type ConsultantProgrammeBrief = {
+  id: UUID;
+  name: string;
+  status: string;
+};
+
 export type ClinicPatientCohortRow = {
   patientId: UUID;
   patientDisplayName: string;
@@ -1941,6 +1959,63 @@ export const CLINIC_PROGRAMME_DASHBOARD_OVERVIEW_QUERY = gql`
         patientsAssignedByMember
       }
       metricDefinitionKeys
+    }
+  }
+`;
+
+export const CONSULTANT_DASHBOARD_OVERVIEW_QUERY = gql`
+  query ConsultantDashboardOverview {
+    consultantDashboardOverview {
+      careProgrammesCount
+      activePatientsCount
+      todayConsultationsCount
+      upcomingConsultationsCount
+      openClinicalAlertsCount
+      monitoringFollowUpsCount
+      baselinesToReviewCount
+      patientsRequiringAttentionCount
+      asOf
+    }
+  }
+`;
+
+export const CONSULTANT_CARE_PROGRAMMES_QUERY = gql`
+  ${CARE_PROGRAMME_FIELDS}
+  query MyCareProgrammes($status: String) {
+    myCareProgrammes(status: $status) {
+      ...CareProgrammeFields
+    }
+  }
+`;
+
+export const CONSULTANT_FOLLOW_UP_QUEUE_QUERY = gql`
+  query ConsultantFollowUpQueue($programmeId: UUID!, $page: Int, $limit: Int, $orderBy: String) {
+    consultantFollowUpQueue(programmeId: $programmeId, page: $page, limit: $limit, orderBy: $orderBy) {
+      items {
+        patientId
+        patientDisplayName
+        programmeId
+        programmeName
+        enrolmentId
+        enrolmentStatus
+        baselineStatus
+        carePlanStatus
+        leadProviderId
+        leadProviderName
+        lastRelevantMonitoringActivityAt
+        nextExpectedReadingAt
+        openMonitoringGapCount
+        consecutiveMissedExpectations
+        activeClinicalAlertCount
+        highestActiveAlertSeverity
+        nextScheduledAppointmentAt
+        primaryAttentionReason
+        attentionReasons
+        requiresAttention
+      }
+      total
+      page
+      limit
     }
   }
 `;

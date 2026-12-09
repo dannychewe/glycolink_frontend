@@ -1,5 +1,5 @@
-import { ConsultantSettingsPageView } from "@/components/consultant/settings/ConsultantSettingsPageView";
+import { redirect } from "next/navigation";
 
-export default function ConsultantSettingsPage() {
-  return <ConsultantSettingsPageView />;
+export default function LegacyConsultantSettingsPage() {
+  redirect("/consultant/profile");
 }

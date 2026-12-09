@@ -28,6 +28,7 @@ import { Select } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { WorkspaceTabs } from "@/components/ui/workspace-tabs";
 import { cn } from "@/lib/utils/cn";
+import { getGraphQLErrorMessage } from "@/lib/auth/session";
 
 type ConsultantClient = {
   patientId: string;
@@ -298,79 +299,35 @@ function ClientRow({ client }: { client: ConsultantClient }) {
     `Patient ${client.patientId.slice(0, 8)}`;
 
   return (
-    <tr className="group align-middle even:bg-background/30 hover:bg-primary/5 focus-within:bg-primary/5">
-      <td className="py-4 pl-5 pr-4">
-        {invited ? (
-          <p className="break-words font-semibold text-ink">{name}</p>
-        ) : (
-          <Link
-            href={`/consultant/patients/${client.patientId}`}
-            className="break-words font-semibold text-ink hover:text-primary hover:underline focus-visible:outline-primary"
-          >
-            {name}
-          </Link>
-        )}
-        {client.email ? (
-          <p className="mt-1 break-words text-xs text-muted">{client.email}</p>
-        ) : null}
-        {client.phone ? (
-          <p className="mt-1 text-xs text-muted">{client.phone}</p>
-        ) : null}
-      </td>
-      <td className="px-4 py-4 text-xs text-muted">
-        {formatDiabetesType(client.diabetesType)}
-      </td>
-      <td className="px-4 py-4">
-        <Badge
-          className="rounded-md px-2 tracking-normal"
-          variant={
-            invited
-              ? "warning"
-              : client.profileComplete
-                ? "success"
-                : "secondary"
-          }
-        >
-          {client.inviteStatus === "INVITED"
-            ? "Invite pending"
-            : client.inviteStatus === "REJECTED"
-              ? "Invite declined"
-              : client.profileComplete
-                ? "Complete"
-                : "Pending setup"}
-        </Badge>
-      </td>
-      <td className="px-4 py-4">
-        <dl className="grid grid-cols-[2rem_minmax(0,1fr)] gap-x-2 gap-y-1.5 text-xs tabular-nums">
-          <dt className="text-muted">Last</dt>
-          <dd>{formatDate(client.lastAppointmentAt)}</dd>
-          <dt className="text-muted">Next</dt>
-          <dd>{formatDate(client.nextAppointmentAt)}</dd>
-        </dl>
-      </td>
-      <td className="px-4 py-4 text-right">
-        {invited ? (
-          <Button
-            type="button"
-            variant="secondary"
-            size="sm"
-            disabled
-            title="Patient details are available after the invitation is accepted"
-          >
-            View details
-          </Button>
-        ) : (
-          <Button
-            href={`/consultant/patients/${client.patientId}`}
-            variant="secondary"
-            size="sm"
-            aria-label={`View details for ${name}`}
-          >
-            View details
-          </Button>
-        )}
-      </td>
-    </tr>
+    <li className="space-y-4 border-b border-border px-4 py-4 last:border-b-0 sm:px-5">
+      <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
+        <div className="min-w-0">
+          {invited ? (
+            <p className="break-words font-semibold text-ink">{name}</p>
+          ) : (
+            <Link href={`/consultant/patients/${client.patientId}`} className="break-words font-semibold text-ink hover:text-primary hover:underline focus-visible:outline-primary">{name}</Link>
+          )}
+          {client.email ? <p className="mt-1 break-words text-xs text-muted">{client.email}</p> : null}
+          {client.phone ? <p className="mt-1 text-xs text-muted">{client.phone}</p> : null}
+        </div>
+        <div className="flex shrink-0 flex-wrap items-center gap-2">
+          <Badge className="rounded-md px-2 tracking-normal" variant={invited ? "warning" : client.profileComplete ? "success" : "secondary"}>
+            {client.inviteStatus === "INVITED" ? "Invite pending" : client.inviteStatus === "REJECTED" ? "Invite declined" : client.profileComplete ? "Complete" : "Pending setup"}
+          </Badge>
+          {invited ? (
+            <Button type="button" variant="secondary" size="sm" disabled title="Patient details are available after the invitation is accepted">View details</Button>
+          ) : (
+            <Button href={`/consultant/patients/${client.patientId}`} variant="secondary" size="sm" aria-label={`View details for ${name}`}>View details</Button>
+          )}
+        </div>
+      </div>
+      <dl className="grid grid-cols-2 gap-3 text-xs sm:max-w-md">
+        <div><dt className="text-muted">Diabetes type</dt><dd className="mt-1 text-text">{formatDiabetesType(client.diabetesType)}</dd></div>
+        <div><dt className="text-muted">Next appointment</dt><dd className="mt-1 tabular-nums text-text">{formatDate(client.nextAppointmentAt)}</dd></div>
+        <div><dt className="text-muted">Last appointment</dt><dd className="mt-1 tabular-nums text-text">{formatDate(client.lastAppointmentAt)}</dd></div>
+        {needsAttention(client) ? <div><dt className="text-muted">Needs attention</dt><dd className="mt-1 text-warning">{[client.latestAlertSeverity ? "Alert" : null, client.unreadMessageCount ? `${client.unreadMessageCount} unread` : null, client.pendingPcqCount ? `${client.pendingPcqCount} questionnaire` : null, client.pendingLabReviewCount ? `${client.pendingLabReviewCount} lab review` : null].filter(Boolean).join(" · ")}</dd></div> : null}
+      </dl>
+    </li>
   );
 }
 export function GraphqlClientsList() {
@@ -527,7 +484,7 @@ export function GraphqlClientsList() {
               {query.error ? (
                 <div className="space-y-3 border-y border-border py-8 text-center">
                   <p role="alert" className="text-sm text-danger">
-                    Unable to load patients.
+                    {getGraphQLErrorMessage(query.error, "We couldn’t load patients. Please try again.")}
                   </p>
                   <Button
                     type="button"
@@ -555,52 +512,10 @@ export function GraphqlClientsList() {
                     : "No patients yet."}
                 </p>
               ) : (
-                <div
-                  role="region"
-                  aria-label="Patient table"
-                  tabIndex={0}
-                  className="overflow-x-auto border-y border-border focus-visible:outline-primary"
-                >
-                  <table className="w-full min-w-[880px] table-fixed text-left text-sm">
-                    <caption className="sr-only">
-                      Patients matching the selected filters
-                    </caption>
-                    <colgroup>
-                      <col />
-                      <col className="w-28" />
-                      <col className="w-36" />
-                      <col className="w-48" />
-                      <col className="w-36" />
-                    </colgroup>
-                    <thead className="border-b border-border bg-background/80 text-xs text-muted">
-                      <tr>
-                        {[
-                          "Patient",
-                          "Diabetes type",
-                          "Status",
-                          "Appointments",
-                          "Actions",
-                        ].map((label) => (
-                          <th
-                            key={label}
-                            scope="col"
-                            className="px-4 py-3.5 font-semibold first:pl-5"
-                          >
-                            {label === "Actions" ? (
-                              <span className="sr-only">Actions</span>
-                            ) : (
-                              label
-                            )}
-                          </th>
-                        ))}
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y divide-border/60 bg-surface">
-                      {visible.map((client) => (
-                        <ClientRow key={client.patientId} client={client} />
-                      ))}
-                    </tbody>
-                  </table>
+                <div role="region" aria-label="Patients" className="border-y border-border bg-surface">
+                  <ul aria-label="Patients matching the selected filters">
+                    {visible.map((client) => <ClientRow key={client.patientId} client={client} />)}
+                  </ul>
                 </div>
               )}
               {!query.error && query.data ? (

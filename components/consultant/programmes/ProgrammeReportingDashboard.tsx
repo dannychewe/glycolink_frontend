@@ -10,7 +10,7 @@ import { Label } from "@/components/ui/label";
 import { Panel, PanelBody, PanelEmpty, PanelHeader, PanelList, PanelTitle, StatTile } from "@/components/ui/panel";
 import { SearchableSelector } from "@/components/ui/searchable-selector";
 import {
-  CLINIC_CARE_PROGRAMMES_QUERY,
+  CONSULTANT_CARE_PROGRAMMES_QUERY,
   CLINIC_RESPONSE_PERFORMANCE_SUMMARY_QUERY,
   CLINIC_WORK_QUEUE_REPORTING_SUMMARY_QUERY,
   OPERATIONAL_TREND_SERIES_QUERY,
@@ -25,7 +25,7 @@ import {
 } from "@/lib/programmes/graphql";
 
 type ProgrammesData = {
-  clinicCareProgrammes: CareProgramme[];
+  myCareProgrammes: CareProgramme[];
 };
 
 type AdherenceData = {
@@ -75,12 +75,12 @@ export function ProgrammeReportingDashboard() {
     endDate: endDate || undefined,
     timezoneName: "Africa/Lusaka",
   };
-  const programmesQuery = useQuery<ProgrammesData>(CLINIC_CARE_PROGRAMMES_QUERY, {
+  const programmesQuery = useQuery<ProgrammesData>(CONSULTANT_CARE_PROGRAMMES_QUERY, {
     fetchPolicy: "cache-and-network",
   });
   const selectedProgramme = useMemo(
-    () => programmesQuery.data?.clinicCareProgrammes.find((programme) => programme.id === programmeId) ?? null,
-    [programmeId, programmesQuery.data?.clinicCareProgrammes],
+    () => programmesQuery.data?.myCareProgrammes.find((programme) => programme.id === programmeId) ?? null,
+    [programmeId, programmesQuery.data?.myCareProgrammes],
   );
   const adherenceQuery = useQuery<AdherenceData>(PROGRAMME_ADHERENCE_REPORTING_SUMMARY_QUERY, {
     variables,
@@ -110,7 +110,7 @@ export function ProgrammeReportingDashboard() {
   const response = responseQuery.data?.clinicResponsePerformanceSummary.responsePerformance;
   const trends = trendsQuery.data?.operationalTrendSeries.buckets ?? [];
   const comparison = comparisonQuery.data?.programmeComparison.items ?? [];
-  const programmeOptions = (programmesQuery.data?.clinicCareProgrammes ?? []).map((programme) => ({
+  const programmeOptions = (programmesQuery.data?.myCareProgrammes ?? []).map((programme) => ({
     value: programme.id,
     label: programme.name,
     description: programme.code,

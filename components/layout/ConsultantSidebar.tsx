@@ -5,6 +5,7 @@ import { usePathname } from "next/navigation";
 import { cn } from "@/lib/utils/cn";
 import {
   consultantMainNavigation,
+  consultantMoreNavigation,
   consultantSecondaryNavigation,
   isConsultantRouteActive,
   type ConsultantNavigationItem,
@@ -169,85 +170,51 @@ export function ConsultantSidebar({
   const pathname = usePathname();
   const { user } = useAuth();
   const mainNavigation = consultantMainNavigation.filter((item) => canAccessConsultantRoute(user, item.href));
+  const moreNavigation = consultantMoreNavigation.filter((item) => canAccessConsultantRoute(user, item.href));
   const secondaryNavigation = consultantSecondaryNavigation.filter((item) => canAccessConsultantRoute(user, item.href));
+  const moreIsActive = moreNavigation.some((item) => isConsultantRouteActive(pathname ?? "", item.href));
+  const practiceIsActive = secondaryNavigation.some((item) => isConsultantRouteActive(pathname ?? "", item.href));
+
+  const renderLinks = (items: ConsultantNavigationItem[]) => items.map((item) => {
+    const isActive = isConsultantRouteActive(pathname ?? "", item.href);
+    return (
+      <Link key={item.href} href={item.href} onClick={onNavigate} className={cn(
+        "flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition",
+        isActive ? "bg-primary/10 text-primary" : "text-text hover:bg-background",
+      )}>
+        <NavIcon icon={item.icon} isActive={isActive} />
+        <span>{item.label}</span>
+      </Link>
+    );
+  });
 
   return (
-    <aside
-      className={cn(
-        "flex h-full w-full flex-col border-r border-border bg-surface",
-        className,
-      )}
-    >
+    <aside className={cn("flex h-full w-full flex-col border-r border-border bg-surface", className)}>
       <div className="border-b border-border px-4 py-5">
         <Link href="/" onClick={onNavigate} className="flex flex-col items-start gap-1">
           <Logo variant="horizontal" className="h-5 w-auto" />
           <p className="text-xs text-muted">Diabetes care console</p>
         </Link>
       </div>
-
-      <div className="flex-1 space-y-6 overflow-y-auto px-4 py-6">
+      <div className="flex-1 space-y-5 overflow-y-auto px-4 py-5">
         <div className="space-y-2">
-          <p className="px-3 text-xs font-semibold uppercase tracking-[0.18em] text-muted">
-            Care
-          </p>
-          <nav className="space-y-1">
-            {mainNavigation.map((item) => {
-              const isActive = isConsultantRouteActive(pathname ?? "", item.href);
-
-              return (
-                <Link
-                  key={item.href}
-                  href={item.href}
-                  onClick={onNavigate}
-                  className={cn(
-                    "flex items-center gap-3 rounded-xl px-3 py-3 text-sm font-medium transition",
-                    isActive
-                      ? "bg-primary/10 text-primary"
-                      : "text-text hover:bg-background",
-                  )}
-                >
-                  <NavIcon icon={item.icon} isActive={isActive} />
-                  <span>{item.label}</span>
-                </Link>
-              );
-            })}
-          </nav>
+          <p className="px-3 text-xs font-semibold uppercase tracking-[0.18em] text-muted">Care</p>
+          <nav className="space-y-1">{renderLinks(mainNavigation)}</nav>
         </div>
-
-        <div className="border-t border-border pt-6">
-          <div className="space-y-2">
-            <p className="px-3 text-xs font-semibold uppercase tracking-[0.18em] text-muted">
-              Practice
-            </p>
-            <nav className="space-y-1">
-              {secondaryNavigation.map((item) => {
-                const isActive = isConsultantRouteActive(pathname ?? "", item.href);
-
-                return (
-                  <Link
-                    key={item.href}
-                    href={item.href}
-                    onClick={onNavigate}
-                    className={cn(
-                      "flex items-center gap-3 rounded-xl px-3 py-3 text-sm font-medium transition",
-                      isActive
-                        ? "bg-primary/10 text-primary"
-                        : "text-text hover:bg-background",
-                    )}
-                  >
-                    <NavIcon icon={item.icon} isActive={isActive} />
-                    <span>{item.label}</span>
-                  </Link>
-                );
-              })}
-            </nav>
-          </div>
-        </div>
+        {moreNavigation.length ? (
+          <details className="group border-t border-border pt-4" open={moreIsActive}>
+            <summary className="flex cursor-pointer list-none items-center justify-between rounded-xl px-3 py-2.5 text-sm font-semibold text-muted hover:bg-background hover:text-text [&::-webkit-details-marker]:hidden">More tools<span aria-hidden="true">⌄</span></summary>
+            <nav className="mt-1 space-y-1">{renderLinks(moreNavigation)}</nav>
+          </details>
+        ) : null}
+        {secondaryNavigation.length ? (
+          <details className="group border-t border-border pt-4" open={practiceIsActive}>
+            <summary className="flex cursor-pointer list-none items-center justify-between rounded-xl px-3 py-2.5 text-sm font-semibold text-muted hover:bg-background hover:text-text [&::-webkit-details-marker]:hidden">My practice<span aria-hidden="true">⌄</span></summary>
+            <nav className="mt-1 space-y-1">{renderLinks(secondaryNavigation)}</nav>
+          </details>
+        ) : null}
       </div>
-
-      <div className="border-t border-border px-4 py-4">
-        <LogoutButton />
-      </div>
+      <div className="border-t border-border px-4 py-4"><LogoutButton /></div>
     </aside>
   );
 }

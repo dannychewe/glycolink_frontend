@@ -1878,33 +1878,9 @@ export function PatientProgrammeContinuityPanel({
         aria-labelledby="patient-programme-tab-team"
         hidden={activeTab !== "team"}
       >
-        <div className="overflow-x-auto">
-          <table className="w-full text-left text-sm">
-            <thead className="border-b border-border text-muted">
-              <tr>
-                <th className="px-3 py-3 font-medium">Role</th>
-                <th className="px-3 py-3 font-medium">Team member</th>
-                <th className="px-3 py-3 font-medium">Assigned</th>
-              </tr>
-            </thead>
-            <tbody>
-              {enrolment.careTeamAssignments
-                .filter((assignment) => assignment.active)
-                .map((assignment) => (
-                  <tr key={assignment.id} className="border-b border-border">
-                    <td className="px-3 py-3">{titleCase(assignment.role)}</td>
-                    <td className="px-3 py-3">
-                      {assignment.provider?.displayName ??
-                        assignment.assignedUserDisplayName}
-                    </td>
-                    <td className="px-3 py-3">
-                      {formatDateTime(assignment.assignedAt)}
-                    </td>
-                  </tr>
-                ))}
-            </tbody>
-          </table>
-        </div>
+        <ul className="divide-y divide-border">
+          {enrolment.careTeamAssignments.filter((assignment) => assignment.active).map((assignment) => <li key={assignment.id} className="flex flex-wrap items-start justify-between gap-3 py-3"><div><p className="font-medium">{assignment.provider?.displayName ?? assignment.assignedUserDisplayName}</p><p className="mt-1 text-xs text-muted">{titleCase(assignment.role)}</p></div><p className="text-xs text-muted">Assigned {formatDateTime(assignment.assignedAt)}</p></li>)}
+        </ul>
         {!enrolment.careTeamAssignments.some(
           (assignment) => assignment.active,
         ) ? (

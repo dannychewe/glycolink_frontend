@@ -6,6 +6,7 @@ import { PROVIDER_PATIENT_ALERTS_QUERY, ACKNOWLEDGE_ALERT_MUTATION } from "@/lib
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils/cn";
+import { getGraphQLErrorMessage } from "@/lib/auth/session";
 
 type PatientAlert = {
   patientName: string;
@@ -115,8 +116,9 @@ export function ProviderPatientAlertsList() {
 
   if (error) {
     return (
-      <div className="rounded-xl border border-warning/30 bg-warning/5 px-4 py-3 text-sm text-warning">
-        Unable to load patient alerts right now.
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-danger/20 bg-danger/5 px-4 py-3 text-sm">
+        <p role="alert" className="text-danger">{getGraphQLErrorMessage(error, "We couldn’t load patient alerts.")}</p>
+        <Button type="button" size="sm" variant="secondary" disabled={loading} onClick={() => void refetch()}>Try again</Button>
       </div>
     );
   }

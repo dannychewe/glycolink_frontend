@@ -87,12 +87,12 @@ function StartEncounterButton({ appointmentId }: { appointmentId: string }) {
 }
 
 export function GraphqlConsultationsList() {
-  const { data: encountersData, loading: encountersLoading } = useQuery<{ myEncounters: Encounter[] }>(
+  const { data: encountersData, loading: encountersLoading, error: encountersError, refetch: refetchEncounters } = useQuery<{ myEncounters: Encounter[] }>(
     MY_ENCOUNTERS_QUERY,
     { fetchPolicy: "network-only" },
   );
 
-  const { data: appointmentsData, loading: appointmentsLoading } = useQuery<{ todaysAppointments: AppointmentItem[] }>(
+  const { data: appointmentsData, loading: appointmentsLoading, error: appointmentsError, refetch: refetchAppointments } = useQuery<{ todaysAppointments: AppointmentItem[] }>(
     TODAYS_APPOINTMENTS_QUERY,
     { fetchPolicy: "network-only" },
   );
@@ -124,6 +124,11 @@ export function GraphqlConsultationsList() {
             {Array.from({ length: 3 }).map((_, i) => (
               <div key={i} className="h-16 animate-pulse rounded-xl bg-border/40" />
             ))}
+          </div>
+        ) : appointmentsError ? (
+          <div className="rounded-lg border border-danger/20 bg-danger/5 px-5 py-5 text-center">
+            <p role="alert" className="text-sm text-danger">{getGraphQLErrorMessage(appointmentsError, "We couldn’t load today’s appointments.")}</p>
+            <Button type="button" size="sm" variant="secondary" className="mt-3" disabled={appointmentsLoading} onClick={() => void refetchAppointments()}>Try again</Button>
           </div>
         ) : appointments.length === 0 ? (
           <div className="rounded-lg border border-dashed border-border bg-surface px-5 py-6 text-center">
@@ -184,6 +189,13 @@ export function GraphqlConsultationsList() {
           </div>
         )}
       </section>
+
+      {encountersError ? (
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-danger/20 bg-danger/5 px-4 py-3">
+          <p role="alert" className="text-sm text-danger">{getGraphQLErrorMessage(encountersError, "We couldn’t load your encounters.")}</p>
+          <Button type="button" size="sm" variant="secondary" disabled={encountersLoading} onClick={() => void refetchEncounters()}>Retry encounters</Button>
+        </div>
+      ) : null}
 
       {/* Active encounters */}
       {activeEncounters.length > 0 ? (

@@ -1,10 +1,5 @@
-import { Container } from "@/components/ui/container";
-import { OrganizationCreatePageView } from "@/components/consultant/organization/OrganizationManager";
+import { redirect } from "next/navigation";
 
-export default function ConsultantOrganizationCreatePage() {
-  return (
-    <Container className="space-y-6 py-2">
-      <OrganizationCreatePageView />
-    </Container>
-  );
+export default function LegacyOrganizationRoute() {
+  redirect("/consultant/profile");
 }

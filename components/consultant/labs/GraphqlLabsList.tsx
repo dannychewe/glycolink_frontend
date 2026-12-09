@@ -310,8 +310,9 @@ export function GraphqlLabsList() {
 
   if (error) {
     return (
-      <div className="rounded-xl border border-warning/30 bg-warning/5 px-4 py-4 text-sm text-warning">
-        Unable to load lab reviews.
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-danger/20 bg-danger/5 px-4 py-4 text-sm">
+        <p role="alert" className="text-danger">{getGraphQLErrorMessage(error, "We couldn’t load lab reviews.")}</p>
+        <Button type="button" size="sm" variant="secondary" disabled={loading} onClick={() => void refetch()}>Try again</Button>
       </div>
     );
   }
