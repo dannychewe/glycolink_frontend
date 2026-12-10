@@ -7,12 +7,12 @@ import {
   UPLOAD_PATIENT_DOCUMENT_MUTATION,
   type WorkspaceDocument,
 } from "@/lib/consultant/patient-workspace-graphql";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { DetailModal } from "@/components/ui/detail-modal";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select } from "@/components/ui/select";
+import { getGraphQLErrorMessage } from "@/features/auth/auth-context";
 
 function formatDate(value: string | null | undefined) {
   if (!value) return "--";
@@ -45,12 +45,14 @@ function UploadModal({
   patientId,
   onClose,
   onUploaded,
+  defaultDocType = "clinical_letter",
 }: {
   patientId: string;
   onClose: () => void;
   onUploaded: () => void;
+  defaultDocType?: string;
 }) {
-  const [docType, setDocType] = useState("clinical_letter");
+  const [docType, setDocType] = useState(defaultDocType);
   const [recordedDate, setRecordedDate] = useState("");
   const [file, setFile] = useState<File | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -74,14 +76,14 @@ function UploadModal({
       });
       onUploaded();
       onClose();
-    } catch {
-      setError("Unable to upload this document. Please try again.");
+    } catch (uploadError) {
+      setError(getGraphQLErrorMessage(uploadError, "Unable to upload this document. Please try again."));
     }
   }
 
   return (
     <DetailModal
-      title="Upload document"
+      title={defaultDocType === "lab_report" ? "Add lab report" : "Upload document"}
       className="sm:max-w-md"
       onClose={() => {
         if (!loading) onClose();
@@ -177,6 +179,7 @@ export function PatientDocumentsTab({
   onChanged: () => void;
 }>) {
   const [uploading, setUploading] = useState(false);
+  const [uploadingLabReport, setUploadingLabReport] = useState(false);
 
   return (
     <div className="min-w-0 space-y-4">
@@ -188,10 +191,16 @@ export function PatientDocumentsTab({
             {documents.length}
           </span>
         </h2>
-        <Button type="button" size="sm" onClick={() => setUploading(true)}>
-          <Plus className="size-4" />
-          Upload document
-        </Button>
+        <div className="flex gap-2">
+          <Button type="button" size="sm" variant="secondary" onClick={() => setUploadingLabReport(true)}>
+            <Plus className="size-4" />
+            Add lab report
+          </Button>
+          <Button type="button" size="sm" onClick={() => setUploading(true)}>
+            <Plus className="size-4" />
+            Upload document
+          </Button>
+        </div>
       </header>
 
       {documents.length === 0 ? (
@@ -235,6 +244,14 @@ export function PatientDocumentsTab({
         <UploadModal
           patientId={patientId}
           onClose={() => setUploading(false)}
+          onUploaded={onChanged}
+        />
+      ) : null}
+      {uploadingLabReport ? (
+        <UploadModal
+          patientId={patientId}
+          defaultDocType="lab_report"
+          onClose={() => setUploadingLabReport(false)}
           onUploaded={onChanged}
         />
       ) : null}

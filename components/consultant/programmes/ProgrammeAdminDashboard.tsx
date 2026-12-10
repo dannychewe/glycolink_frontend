@@ -1,7 +1,8 @@
 "use client";
 import { ProgrammeProviderOfferSettings } from "@/components/consultant/programmes/ProgrammeProviderOfferSettings";
 
-import { FormEvent, useEffect, useMemo, useState } from "react";
+import { FormEvent, useEffect, useMemo, useRef, useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { ProgrammeEnrolmentActions } from "./ProgrammeEnrolmentActions";
 import { useUrlState } from "@/lib/use-url-state";
@@ -86,6 +87,8 @@ import {
   UPDATE_CARE_PLAN_PROGRAMME_MUTATION,
   UPDATE_MEAL_ALTERNATIVE_MUTATION,
   UPDATE_DRAFT_CARE_PROGRAMME_MUTATION,
+  UPDATE_CARE_PROGRAMME_MUTATION,
+  UPDATE_PROGRAMME_CARE_JOURNEY_MUTATION,
   PROGRAMME_COHORTS_QUERY,
   CREATE_PROGRAMME_COHORT_MUTATION,
   UPDATE_PROGRAMME_COHORT_MUTATION,
@@ -197,7 +200,7 @@ type ConsultantClientsData = {
   }>;
 };
 
-type ProgrammeAdminWorkflow = "overview" | "setup" | "enrolment" | "activation" | "details";
+type ProgrammeAdminWorkflow = "overview" | "setup" | "journey" | "enrolment" | "activation" | "details";
 
 type ProgrammeWizardCalendarItem = {
   id: string;
@@ -206,6 +209,7 @@ type ProgrammeWizardCalendarItem = {
   day: string;
   endDay: string;
   description: string;
+  anchor: "cohort_start" | "patient_enrolment";
 };
 
 const programmeCalendarEventOptions = [
@@ -268,7 +272,7 @@ function calendarEventLabel(value: string) {
 }
 
 const defaultProgrammeCalendarItems: ProgrammeWizardCalendarItem[] = [
-  { id: "milestone-1", title: "", eventType: "consultant_review", day: "1", endDay: "", description: "" },
+  { id: "milestone-1", title: "", eventType: "consultant_review", day: "1", endDay: "", description: "", anchor: "patient_enrolment" },
 ];
 
 const emptyProgrammeForm = {
@@ -517,6 +521,7 @@ function programmeCodeFromName(name: string) {
 function parseProgrammeSettings(value: string | null | undefined) {
   try {
     const parsed = JSON.parse(value || "{}") as {
+      [key: string]: unknown;
       patientOffer?: string;
       whoItIsFor?: string;
       whatHappensNext?: string;
@@ -544,6 +549,7 @@ function calendarItemsFromSettings(value: unknown): ProgrammeWizardCalendarItem[
         day: String(raw.day ?? raw.dayNumber ?? index + 1),
         endDay: String(raw.endDay ?? raw.end_day ?? ""),
         description: String(raw.description ?? raw.detail ?? ""),
+        anchor: raw.anchor === "cohort_start" || raw.timingAnchor === "cohort_start" ? "cohort_start" : "patient_enrolment",
       };
     })
     .filter((item): item is ProgrammeWizardCalendarItem => Boolean(item));
@@ -576,7 +582,8 @@ function readinessItems(enrolment: ProgrammeEnrolment | null) {
   ];
 }
 
-function programmePayload(form: typeof emptyProgrammeForm) {
+function programmePayload(form: typeof emptyProgrammeForm, existingSettingsJson?: string | null) {
+  const existingSettings = parseProgrammeSettings(existingSettingsJson);
   return {
     organizationId: form.organizationId || undefined,
     name: form.name,
@@ -586,6 +593,7 @@ function programmePayload(form: typeof emptyProgrammeForm) {
     defaultDurationDays: Number(form.defaultDurationDays) || undefined,
     defaultMonitoringCadenceDays: Number(form.defaultMonitoringCadenceDays) || 1,
     settingsJson: JSON.stringify({
+      ...existingSettings,
       condition: "diabetes",
       continuityCare: true,
       patientOffer: form.patientOffer,
@@ -600,6 +608,7 @@ function programmePayload(form: typeof emptyProgrammeForm) {
             day: Number(item.day),
             endDay: Number(item.endDay) > 0 ? Number(item.endDay) : undefined,
             description: item.description.trim() || undefined,
+            anchor: item.anchor,
           })),
       },
     }),
@@ -676,15 +685,16 @@ function ProgrammeSetupForm({
     CREATE_CARE_PROGRAMME_MUTATION,
   );
   const [updateProgramme, updateState] = useMutation(UPDATE_DRAFT_CARE_PROGRAMME_MUTATION);
+  const [updateExistingProgramme, updateExistingState] = useMutation(UPDATE_CARE_PROGRAMME_MUTATION);
   const [createPrice, createPriceState] = useMutation(CREATE_PROGRAMME_PRICE_MUTATION);
-  const saving = createState.loading || updateState.loading || createPriceState.loading;
+  const saving = createState.loading || updateState.loading || updateExistingState.loading || createPriceState.loading;
   const canSubmitProgramme =
     canManageProgrammes &&
     !saving &&
     Boolean(form.name.trim()) &&
     Number(form.defaultDurationDays) > 0 &&
-    Boolean(form.startsAt) &&
-    Boolean(form.endsAt);
+    (Boolean(form.startsAt) || Boolean(selectedProgramme)) &&
+    (Boolean(selectedProgramme) || Boolean(form.endsAt));
   const organizationOptions = useMemo(() => {
     const memberships = user?.clinicAccess?.memberships ?? [];
     const seen = new Set<string>();
@@ -739,6 +749,7 @@ function ProgrammeSetupForm({
           day: String(nextDay),
           endDay: "",
           description: "",
+          anchor: "patient_enrolment",
         },
       ],
     }));
@@ -769,11 +780,15 @@ function ProgrammeSetupForm({
     if (step === 0) {
       if (!form.name.trim()) return "Give your programme a name.";
       if (!form.programmeType) return "Choose a programme type.";
-      if (!form.organizationId) return "Select the organization running this programme.";
+      if (!selectedProgramme && !form.organizationId) return "Select the organization running this programme.";
       return null;
     }
     if (step === 1) {
       if (!(Number(form.defaultDurationDays) > 0)) return "Programme length must be at least 1 day.";
+      if (selectedProgramme && !form.startsAt && !form.endsAt) {
+        if (!(Number(form.defaultMonitoringCadenceDays) > 0)) return "Reading frequency must be at least 1 day.";
+        return null;
+      }
       if (!form.startsAt) return "Choose a start date.";
       if (!form.endsAt) return "End date could not be calculated — check the start date and length.";
       if (!(Number(form.defaultMonitoringCadenceDays) > 0))
@@ -781,12 +796,13 @@ function ProgrammeSetupForm({
       return null;
     }
     if (step === 2) {
-      if (!form.patientOffer.trim()) return "Describe what this programme is for patients.";
-      if (!form.whoItIsFor.trim()) return "Describe who this programme is for.";
-      if (!form.whatHappensNext.trim()) return "Explain what happens after a patient joins.";
+      if (!selectedProgramme && !form.patientOffer.trim()) return "Describe what this programme is for patients.";
+      if (!selectedProgramme && !form.whoItIsFor.trim()) return "Describe who this programme is for.";
+      if (!selectedProgramme && !form.whatHappensNext.trim()) return "Explain what happens after a patient joins.";
       return null;
     }
     if (step === 3) {
+      if (selectedProgramme && !form.calendarItems.some((item) => item.title.trim())) return null;
       return form.calendarItems.some((item) => item.title.trim() && Number(item.day) > 0)
         ? null
         : "Add at least one milestone with a title and day number.";
@@ -810,18 +826,27 @@ function ProgrammeSetupForm({
     }
     setError(null);
     if (!form.startsAt || !form.endsAt || Number(form.defaultDurationDays) <= 0) {
-      setError("Programme duration, start date, and end date are required.");
+      if (!selectedProgramme || form.startsAt || form.endsAt || Number(form.defaultDurationDays) <= 0) {
+        setError("Programme duration, start date, and end date are required.");
+        return;
+      }
+    }
+    if (selectedProgramme) {
+      const variables = {
+        programmeId: selectedProgramme.id,
+        data: programmePayload(form, selectedProgramme.settingsJson),
+      };
+      try {
+        if (selectedProgramme.status === "DRAFT") await updateProgramme({ variables });
+        else await updateExistingProgramme({ variables });
+        setDirty(false);
+        router.push(`/consultant/programmes/${selectedProgramme.id}`);
+      } catch (err) {
+        setError(mapError(err));
+      }
       return;
     }
     try {
-      if (selectedProgramme?.status === "DRAFT") {
-        await updateProgramme({
-          variables: { programmeId: selectedProgramme.id, data: programmePayload(form) },
-        });
-        setDirty(false);
-        router.push(`/consultant/programmes/${selectedProgramme.id}`);
-        return;
-      }
       const response = await createProgramme({ variables: { data: programmePayload(form) } });
       const createdId = response.data?.createCareProgramme?.programme?.id;
       if (createdId && Number(form.priceAmount) > 0) {
@@ -1150,6 +1175,18 @@ function ProgrammeSetupForm({
                             onChange={(event) =>
                               updateCalendarItem(item.id, { eventType: event.target.value })
                             }
+                          />
+                        </div>
+                        <div className="space-y-1.5">
+                          <Label htmlFor={`calendar-anchor-${item.id}`}>Timing starts from</Label>
+                          <Select
+                            id={`calendar-anchor-${item.id}`}
+                            value={item.anchor}
+                            options={[
+                              { value: "patient_enrolment", label: "Patient enrolment" },
+                              { value: "cohort_start", label: "Cohort start" },
+                            ]}
+                            onChange={(event) => updateCalendarItem(item.id, { anchor: event.target.value as ProgrammeWizardCalendarItem["anchor"] })}
                           />
                         </div>
                         <div className="space-y-1.5">
@@ -1622,7 +1659,128 @@ function EnrolmentForm({ programme, onDone }: { programme: CareProgramme; onDone
   );
 }
 
+type UpdateJourneyData = {
+  updateProgrammeCareJourney: { programme: CareProgramme };
+};
+
+function ProgrammeJourneyEditor({ programmeId }: { programmeId: string }) {
+  const router = useRouter();
+  const { user } = useAuth();
+  const canManage = hasProgrammePermission(user, "programme.manage");
+  const query = useQuery<ProgrammeData>(CARE_PROGRAMME_QUERY, {
+    variables: { id: programmeId },
+    fetchPolicy: "cache-and-network",
+  });
+  const programme = query.data?.careProgramme ?? null;
+  const [items, setItems] = useState<ProgrammeWizardCalendarItem[]>([]);
+  const [error, setError] = useState<string | null>(null);
+  const [saved, setSaved] = useState(false);
+  const [updateJourney, updateState] = useMutation<UpdateJourneyData>(UPDATE_PROGRAMME_CARE_JOURNEY_MUTATION);
+
+  useEffect(() => {
+    if (!programme) return;
+    const settings = parseProgrammeSettings(programme.settingsJson);
+    setItems(calendarItemsFromSettings(settings.careJourneyTemplate).filter((item) => item.title.trim()));
+  }, [programme]);
+
+  function updateItem(id: string, changes: Partial<ProgrammeWizardCalendarItem>) {
+    setSaved(false);
+    setItems((current) => current.map((item) => item.id === id ? { ...item, ...changes } : item));
+  }
+
+  function addItem() {
+    setSaved(false);
+    setItems((current) => [...current, {
+      id: `journey-item-${Date.now()}`,
+      title: "",
+      eventType: "consultant_review",
+      day: "1",
+      endDay: "",
+      description: "",
+      anchor: "patient_enrolment",
+    }]);
+  }
+
+  async function save() {
+    setError(null);
+    const completeItems = items.filter((item) => item.title.trim());
+    if (completeItems.some((item) => !Number.isInteger(Number(item.day)) || Number(item.day) < 1 || (item.endDay && Number(item.endDay) < Number(item.day)))) {
+      setError("Enter a valid start day and an end day that is not before it.");
+      return;
+    }
+    try {
+      await updateJourney({
+        variables: {
+          programmeId,
+          items: completeItems.map((item) => ({
+            title: item.title.trim(),
+            eventType: item.eventType,
+            day: Number(item.day),
+            endDay: item.endDay ? Number(item.endDay) : null,
+            description: item.description.trim() || null,
+            anchor: item.anchor,
+          })),
+        },
+      });
+      setSaved(true);
+      await query.refetch();
+    } catch (mutationError) {
+      setError(mapError(mutationError));
+    }
+  }
+
+  if (query.error) return <div className="mx-auto max-w-3xl p-6"><p role="alert" className="text-sm text-danger">{mapError(query.error)}</p><Button type="button" size="sm" variant="secondary" onClick={() => void query.refetch()}>Try again</Button></div>;
+  if (!programme) return <div className="mx-auto max-w-3xl p-6 text-sm text-muted">Loading care journey…</div>;
+
+  return (
+    <div className="mx-auto max-w-3xl space-y-5 p-4 sm:p-6">
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <Button type="button" size="sm" variant="secondary" onClick={() => router.push(`/consultant/programmes/${programmeId}`)}><ArrowLeft className="size-4" /> Back to programme</Button>
+          <h1 className="mt-4 text-2xl font-semibold">Edit care journey</h1>
+          <p className="mt-1 text-sm text-muted">{programme.name}</p>
+        </div>
+        <Button type="button" disabled={!canManage || updateState.loading} onClick={() => void save()}>
+          <Save className="size-4" /> {updateState.loading ? "Saving…" : "Save milestones"}
+        </Button>
+      </div>
+
+      <div className="rounded-lg border border-border bg-background px-4 py-3 text-sm text-muted">
+        Cohort-start milestones use the cohort start date. Patient-enrolment milestones use that patient’s programme start date. Saving changes the template for future patient schedules; existing patient schedules are left as they are.
+      </div>
+
+      {error ? <p role="alert" className="text-sm text-danger">{error}</p> : null}
+      {saved ? <p role="status" className="text-sm text-success">Care journey saved. New patient schedules will use these milestones.</p> : null}
+
+      <Panel>
+        <PanelHeader>
+          <PanelTitle icon={CalendarRange} count={items.length}>Programme milestones</PanelTitle>
+          <Button type="button" size="sm" variant="secondary" disabled={!canManage} onClick={addItem}><Plus className="size-4" /> Add milestone</Button>
+        </PanelHeader>
+        {items.length === 0 ? <PanelEmpty>No milestones yet. Add the first milestone to define this programme’s journey.</PanelEmpty> : (
+          <PanelBody className="space-y-4">
+            {items.map((item, index) => (
+              <section key={item.id} className="space-y-3 rounded-xl border border-border p-4">
+                <div className="flex items-center justify-between gap-3"><h2 className="text-sm font-semibold">Milestone {index + 1}</h2><Button type="button" size="sm" variant="secondary" disabled={!canManage} aria-label="Remove milestone" onClick={() => { setSaved(false); setItems((current) => current.filter((candidate) => candidate.id !== item.id)); }}><Trash2 className="size-4" /> Remove</Button></div>
+                <div className="grid gap-3 sm:grid-cols-2">
+                  <div className="space-y-1.5"><Label htmlFor={`journey-title-${item.id}`}>Title</Label><Input id={`journey-title-${item.id}`} value={item.title} disabled={!canManage} onChange={(event) => updateItem(item.id, { title: event.target.value })} placeholder="e.g. Month 1 progress review" /></div>
+                  <div className="space-y-1.5"><Label htmlFor={`journey-type-${item.id}`}>Type</Label><Select id={`journey-type-${item.id}`} value={item.eventType} disabled={!canManage} options={programmeCalendarEventOptions} onChange={(event) => updateItem(item.id, { eventType: event.target.value })} /></div>
+                  <div className="space-y-1.5"><Label htmlFor={`journey-anchor-${item.id}`}>Timing starts from</Label><Select id={`journey-anchor-${item.id}`} value={item.anchor} disabled={!canManage} options={[{ value: "patient_enrolment", label: "Patient enrolment" }, { value: "cohort_start", label: "Cohort start" }]} onChange={(event) => updateItem(item.id, { anchor: event.target.value as ProgrammeWizardCalendarItem["anchor"] })} /></div>
+                  <div className="grid grid-cols-2 gap-3"><div className="space-y-1.5"><Label htmlFor={`journey-day-${item.id}`}>Start day</Label><Input id={`journey-day-${item.id}`} type="number" min={1} value={item.day} disabled={!canManage} onChange={(event) => updateItem(item.id, { day: event.target.value })} /></div><div className="space-y-1.5"><Label htmlFor={`journey-end-${item.id}`}>End day (optional)</Label><Input id={`journey-end-${item.id}`} type="number" min={1} value={item.endDay} disabled={!canManage} onChange={(event) => updateItem(item.id, { endDay: event.target.value })} /></div></div>
+                </div>
+                <div className="space-y-1.5"><Label htmlFor={`journey-description-${item.id}`}>Description</Label><Textarea id={`journey-description-${item.id}`} value={item.description} disabled={!canManage} onChange={(event) => updateItem(item.id, { description: event.target.value })} placeholder="What should happen at this milestone?" /></div>
+              </section>
+            ))}
+          </PanelBody>
+        )}
+      </Panel>
+      <div className="flex justify-end gap-2"><Button type="button" variant="secondary" onClick={() => router.push(`/consultant/programmes/${programmeId}`)}>Cancel</Button><Button type="button" disabled={!canManage || updateState.loading} onClick={() => void save()}><Save className="size-4" /> {updateState.loading ? "Saving…" : "Save milestones"}</Button></div>
+    </div>
+  );
+}
+
 function ProgrammePlanSummaryPanel({ programme }: { programme: CareProgramme }) {
+  const router = useRouter();
   const settings = parseProgrammeSettings(programme.settingsJson);
   const items = settings.careJourneyTemplate
     ? calendarItemsFromSettings(settings.careJourneyTemplate)
@@ -1635,12 +1793,15 @@ function ProgrammePlanSummaryPanel({ programme }: { programme: CareProgramme }) 
         <PanelTitle icon={CalendarRange} count={items.length}>
           Programme Milestones
         </PanelTitle>
+        <Button type="button" size="sm" variant="secondary" onClick={() => router.push(`/consultant/programmes/${programme.id}/journey`)}>
+          <Pencil className="size-4" /> Edit milestones
+        </Button>
       </PanelHeader>
       {items.length === 0 ? (
         <PanelEmpty>No programme milestones configured.</PanelEmpty>
       ) : (
         <ul className="divide-y divide-border">
-          {items.map((item) => <li key={item.id} className="flex flex-wrap items-start justify-between gap-3 py-4"><div className="min-w-0"><p className="font-medium">{item.title}</p>{item.description ? <p className="mt-1 break-words text-xs text-muted">{item.description}</p> : null}</div><div className="shrink-0 text-right text-xs text-muted"><p>Day {item.day}{item.endDay ? ` – ${item.endDay}` : ""}</p><p className="mt-1">{calendarEventLabel(item.eventType)}</p></div></li>)}
+          {items.map((item) => <li key={item.id} className="flex flex-wrap items-start justify-between gap-3 py-4"><div className="min-w-0"><p className="font-medium">{item.title}</p>{item.description ? <p className="mt-1 break-words text-xs text-muted">{item.description}</p> : null}</div><div className="shrink-0 text-right text-xs text-muted"><p>Day {item.day}{item.endDay ? ` – ${item.endDay}` : ""}</p><p className="mt-1">{calendarEventLabel(item.eventType)} · {item.anchor === "cohort_start" ? "Cohort start" : "Patient enrolment"}</p></div></li>)}
         </ul>
       )}
     </Panel>
@@ -2224,7 +2385,11 @@ function ProgrammeSharedPlansPanel({
   const [form, setForm] = useState<ProgrammePlanForm>(() => emptyPlanForm(normalizedPlanType));
   const [deletePlanId, setDeletePlanId] = useState<string | null>(null);
   const [deleteItemId, setDeleteItemId] = useState<string | null>(null);
+  const [confirmDiscard, setConfirmDiscard] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [saveMessage, setSaveMessage] = useState<string | null>(null);
+  const [saveStage, setSaveStage] = useState<string | null>(null);
+  const initialFormSnapshot = useRef("");
   const [createPlan, createPlanState] = useMutation(CREATE_CARE_PLAN_PROGRAMME_MUTATION);
   const [updatePlan, updatePlanState] = useMutation(UPDATE_CARE_PLAN_PROGRAMME_MUTATION);
   const [deletePlan, deletePlanState] = useMutation(DELETE_CARE_PLAN_PROGRAMME_MUTATION);
@@ -2271,27 +2436,42 @@ function ProgrammeSharedPlansPanel({
 
   function startCreate() {
     setError(null);
+    setSaveMessage(null);
     setEditingPlan(null);
     setCreating(true);
-    setForm(emptyPlanForm(normalizedPlanType));
+    const nextForm = emptyPlanForm(normalizedPlanType);
+    setForm(nextForm);
+    initialFormSnapshot.current = JSON.stringify(nextForm);
     setEditorTab("details");
     setSelectedItemId(null);
+    setConfirmDiscard(false);
   }
 
   function startEdit(plan: CarePlanProgramme) {
     setError(null);
+    setSaveMessage(null);
     setCreating(false);
     setEditingPlan(plan);
-    setForm(planFormFromPlan(plan));
+    const nextForm = planFormFromPlan(plan);
+    setForm(nextForm);
+    initialFormSnapshot.current = JSON.stringify(nextForm);
     setEditorTab("details");
     setSelectedItemId(null);
+    setConfirmDiscard(false);
   }
 
-  function closeEditor() {
-    if (saving) return;
+  function closeEditor(discardChanges = false) {
+    if (saving && !discardChanges) return;
+    const editorIsOpen = creating || Boolean(editingPlan);
+    const hasUnsavedChanges = initialFormSnapshot.current !== JSON.stringify(form);
+    if (!discardChanges && editorIsOpen && hasUnsavedChanges) {
+      setConfirmDiscard(true);
+      return;
+    }
     setCreating(false);
     setEditingPlan(null);
     setDeleteItemId(null);
+    setConfirmDiscard(false);
     setError(null);
   }
 
@@ -2339,6 +2519,7 @@ function ProgrammeSharedPlansPanel({
   async function handleSave(event: FormEvent) {
     event.preventDefault();
     setError(null);
+    setSaveMessage(null);
     if (!valid) {
       setError("Add a title and check day or duration values before saving.");
       return;
@@ -2346,6 +2527,7 @@ function ProgrammeSharedPlansPanel({
     try {
       const itemsToSave = form.items.filter((item) => item.title.trim());
       const savedItemIds = new Map<string, string>();
+      setSaveStage("Saving plan details…");
       if (activePlan) {
         await updatePlan({
           variables: {
@@ -2385,6 +2567,7 @@ function ProgrammeSharedPlansPanel({
         setForm((current) => ({ ...current, items: current.items.map((item) => ({ ...item, id: savedItemIds.get(item.clientId) ?? item.id })) }));
       }
 
+      setSaveStage(`Saving ${isMeal ? "meals" : isExercise ? "activities" : "steps"}…`);
       if (isMeal) {
         for (const item of itemsToSave) {
           const itemId = savedItemIds.get(item.clientId) ?? item.id;
@@ -2392,6 +2575,7 @@ function ProgrammeSharedPlansPanel({
           const keptAlternativeIds = new Set<string>();
           for (const [index, alternative] of item.alternatives.entries()) {
             if (!alternative.title.trim()) continue;
+            setSaveStage(`Saving alternatives for ${item.title}…`);
             const data = mealAlternativePayload(alternative, index);
             if (alternative.id) {
               await updateAlternative({ variables: { alternativeId: alternative.id, data } });
@@ -2417,10 +2601,14 @@ function ProgrammeSharedPlansPanel({
           }
         }
       }
-      closeEditor();
+      setSaveStage("Refreshing plans…");
+      closeEditor(true);
       await plansQuery.refetch();
+      setSaveMessage(`${planTitleForType(normalizedPlanType).replace(/s$/, "")} saved successfully.`);
     } catch (err) {
       setError(mapError(err));
+    } finally {
+      setSaveStage(null);
     }
   }
 
@@ -2429,7 +2617,7 @@ function ProgrammeSharedPlansPanel({
     try {
       await deletePlan({ variables: { carePlanProgrammeId: planId } });
       setDeletePlanId(null);
-      if (editingPlan?.id === planId) closeEditor();
+      if (editingPlan?.id === planId) closeEditor(true);
       await plansQuery.refetch();
     } catch (err) {
       setError(mapError(err));
@@ -2460,6 +2648,11 @@ function ProgrammeSharedPlansPanel({
         </div>
       </PanelHeader>
       <PanelBody className="space-y-4">
+        {saveMessage ? (
+          <p role="status" className="rounded-lg border border-success/30 bg-success/5 px-3 py-2 text-sm text-success">
+            {saveMessage}
+          </p>
+        ) : null}
         {error && !creating && !editingPlan && !deletePlanId ? (
           <p role="alert" className="text-sm text-danger">
             {error}
@@ -2473,8 +2666,14 @@ function ProgrammeSharedPlansPanel({
         {creating || editingPlan ? (
           <section className="fixed inset-0 z-50 flex flex-col overflow-hidden bg-background" aria-labelledby="programme-plan-editor-title">
             <header className="sticky top-0 z-10 flex flex-wrap items-center justify-between gap-3 border-b border-border bg-surface px-4 py-3 sm:px-8">
-              <div className="flex min-w-0 items-center gap-3"><Button type="button" size="sm" variant="secondary" disabled={saving} onClick={closeEditor}>Back</Button><div className="min-w-0"><h2 id="programme-plan-editor-title" className="truncate text-base font-semibold">{activePlan ? "Edit plan" : "Create plan"}</h2><p className="truncate text-xs text-muted">{planTitleForType(normalizedPlanType)}</p></div></div>
-              <Button type="submit" form={`${normalizedPlanType}-plan-editor`} size="sm" disabled={!canManage || saving || !valid}><Save className="size-4" />{saving ? "Saving..." : activePlan ? "Save changes" : "Create plan"}</Button>
+              <div className="flex min-w-0 items-center gap-3"><Button type="button" size="sm" variant="secondary" disabled={saving} onClick={() => closeEditor()}>Back</Button><div className="min-w-0"><h2 id="programme-plan-editor-title" className="truncate text-base font-semibold">{activePlan ? "Edit plan" : "Create plan"}</h2><p className="truncate text-xs text-muted">{planTitleForType(normalizedPlanType)}</p></div></div>
+              <div className="flex items-center gap-3">
+                {saving && saveStage ? <span role="status" className="hidden text-xs text-muted sm:inline">{saveStage}</span> : null}
+                <Button type="submit" form={`${normalizedPlanType}-plan-editor`} size="sm" disabled={!canManage || saving || !valid} aria-busy={saving}>
+                  {saving ? <RefreshCw className="size-4 animate-spin" /> : <Save className="size-4" />}
+                  {saving ? "Saving…" : activePlan ? "Save changes" : "Create plan"}
+                </Button>
+              </div>
             </header>
             <main className="min-h-0 flex-1 overflow-y-auto px-4 py-6 sm:px-8"><div className="mx-auto w-full max-w-4xl">
             <form
@@ -2692,15 +2891,38 @@ function ProgrammeSharedPlansPanel({
                         {isMeal ? "Add meal" : isExercise ? "Add activity" : "Add step"}
                       </Button>
                     </div>
-                    <Select
-                      aria-label={`Select ${isMeal ? "meal" : isExercise ? "activity" : "step"}`}
-                      value={selectedItem?.clientId ?? ""}
-                      options={form.items.map((item, index) => ({
-                        value: item.clientId,
-                        label: item.title.trim() || `${isMeal ? "Meal" : isExercise ? "Activity" : "Step"} ${index + 1}`,
-                      }))}
-                      onChange={(event) => setSelectedItemId(event.target.value)}
-                    />
+                    {form.items.length > 0 ? (
+                      <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3" role="group" aria-label={`${isMeal ? "Meals" : isExercise ? "Activities" : "Steps"} in this plan`}>
+                        {form.items.map((item, index) => {
+                          const isSelected = item.clientId === selectedItem?.clientId;
+                          return (
+                            <button
+                              key={item.clientId}
+                              type="button"
+                              aria-pressed={isSelected}
+                              onClick={() => setSelectedItemId(item.clientId)}
+                              className={`flex min-h-16 items-center gap-3 rounded-lg border px-3 py-2 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 ${isSelected ? "border-primary bg-primary/5" : "border-border bg-surface hover:bg-background"}`}
+                            >
+                              <span className={`flex size-8 shrink-0 items-center justify-center rounded-full text-xs font-semibold ${item.title.trim() ? "bg-success/10 text-success" : "bg-background text-muted"}`}>
+                                {item.title.trim() ? <CheckCircle2 className="size-4" /> : index + 1}
+                              </span>
+                              <span className="min-w-0">
+                                <span className="block text-[11px] uppercase tracking-wide text-muted">{isMeal ? "Meal" : isExercise ? "Activity" : "Step"} {index + 1}</span>
+                                <span className="block truncate text-sm font-medium text-text">{item.title.trim() || "Add a title"}</span>
+                              </span>
+                            </button>
+                          );
+                        })}
+                      </div>
+                    ) : (
+                      <div className="rounded-lg border border-dashed border-border bg-background px-4 py-6 text-center">
+                        <p className="text-sm font-medium text-text">No {isMeal ? "meals" : isExercise ? "activities" : "steps"} added yet</p>
+                        <p className="mt-1 text-xs text-muted">Add the first one to build the plan patients will follow.</p>
+                        <Button type="button" size="sm" variant="secondary" className="mt-3" onClick={addItem}>
+                          <Plus className="size-4" /> Add {isMeal ? "meal" : isExercise ? "activity" : "step"}
+                        </Button>
+                      </div>
+                    )}
                     {form.items
                       .filter((item) => item.clientId === selectedItem?.clientId)
                       .map((item) => (
@@ -2994,6 +3216,26 @@ function ProgrammeSharedPlansPanel({
           </div>
         )}
       </PanelBody>
+      {confirmDiscard ? (
+        <DetailModal
+          title="Discard unsaved changes?"
+          subtitle="Your changes to this plan have not been saved."
+          onClose={() => setConfirmDiscard(false)}
+          className="sm:max-w-md"
+          footer={
+            <div className="flex w-full justify-end gap-2">
+              <Button type="button" size="sm" variant="secondary" onClick={() => setConfirmDiscard(false)}>
+                Keep editing
+              </Button>
+              <Button type="button" size="sm" variant="danger" onClick={() => closeEditor(true)}>
+                Discard changes
+              </Button>
+            </div>
+          }
+        >
+          <p className="text-sm text-muted">If you leave now, the changes you made in this form will be lost.</p>
+        </DetailModal>
+      ) : null}
       {viewingPlan ? (
         <DetailModal
           title={viewingPlan.title}
@@ -3244,6 +3486,12 @@ function ProgrammeCohortsPanel({ programmeId, canManage }: { programmeId: string
       <PanelHeader>
         <PanelTitle icon={CalendarRange} count={cohorts.length}>Cohorts</PanelTitle>
         <div className="flex gap-2">
+          {canManage ? (
+            <Link href={`/consultant/programmes/${programmeId}/team`} className="inline-flex h-9 items-center gap-2 rounded-lg border border-border bg-surface px-3 text-sm font-medium text-text hover:bg-background">
+              <Users className="size-4" />
+              Default team
+            </Link>
+          ) : null}
           <Button
             type="button"
             size="sm"
@@ -3278,7 +3526,7 @@ function ProgrammeCohortsPanel({ programmeId, canManage }: { programmeId: string
           </PanelEmpty>
         ) : (
           <ul className="divide-y divide-border">
-            {cohorts.map((cohort) => { const actions = cohortStatusActions(cohort.status); return <li key={cohort.id} className="space-y-3 py-4 first:pt-0 last:pb-0"><div className="flex flex-wrap items-start justify-between gap-3"><div className="min-w-0"><h3 className="break-words font-semibold">{cohort.label}</h3><p className="mt-1 text-sm text-muted">{formatDateRange(cohort.startsAt, cohort.endsAt)}{cohort.durationMonths ? ` · ${cohort.durationMonths} months` : ""}</p></div><Badge variant={statusVariant(cohort.status)}>{titleCase(cohort.status)}</Badge></div><dl className="grid grid-cols-2 gap-3 text-sm sm:max-w-md"><div><dt className="text-xs text-muted">Enrolled</dt><dd className="mt-1 font-medium tabular-nums">{cohort.enrolledCount ?? 0}{cohort.maxCapacity != null ? ` / ${cohort.maxCapacity}` : ""}</dd></div><div><dt className="text-xs text-muted">Capacity</dt><dd className="mt-1 font-medium">{cohort.maxCapacity != null ? cohort.maxCapacity : "Unlimited"}</dd></div></dl><div className="flex flex-wrap gap-2">{actions.map((a) => <Button key={a.action} type="button" size="sm" variant="secondary" disabled={!canManage || saving} onClick={() => void handleLifecycle(cohort.id, a.action)}>{a.label}</Button>)}{cohort.status.toUpperCase() === "DRAFT" ? <Button type="button" size="sm" variant="ghost" title="Edit cohort" disabled={!canManage || saving} onClick={() => openEdit(cohort)}><Pencil className="size-4" /><span className="sr-only">Edit cohort</span></Button> : null}{!["COMPLETED", "CANCELLED"].includes(cohort.status.toUpperCase()) ? <Button type="button" size="sm" variant="ghost" title="Cancel cohort" disabled={!canManage || saving} onClick={() => { setError(null); setCancelReason(""); setCancellingId(cohort.id); }}><X className="size-4 text-danger" /><span className="sr-only">Cancel cohort</span></Button> : null}</div></li>; })}
+            {cohorts.map((cohort) => { const actions = cohortStatusActions(cohort.status); return <li key={cohort.id} className="space-y-3 py-4 first:pt-0 last:pb-0"><div className="flex flex-wrap items-start justify-between gap-3"><div className="min-w-0"><h3 className="break-words font-semibold">{cohort.label}</h3><p className="mt-1 text-sm text-muted">{formatDateRange(cohort.startsAt, cohort.endsAt)}{cohort.durationMonths ? ` · ${cohort.durationMonths} months` : ""}</p></div><Badge variant={statusVariant(cohort.status)}>{titleCase(cohort.status)}</Badge></div><dl className="grid grid-cols-2 gap-3 text-sm sm:max-w-md"><div><dt className="text-xs text-muted">Enrolled</dt><dd className="mt-1 font-medium tabular-nums">{cohort.enrolledCount ?? 0}{cohort.maxCapacity != null ? ` / ${cohort.maxCapacity}` : ""}</dd></div><div><dt className="text-xs text-muted">Capacity</dt><dd className="mt-1 font-medium">{cohort.maxCapacity != null ? cohort.maxCapacity : "Unlimited"}</dd></div></dl><div className="flex flex-wrap gap-2">{canManage ? <Link href={`/consultant/programmes/${programmeId}/team?cohortId=${cohort.id}`} className="inline-flex h-9 items-center gap-2 rounded-lg border border-border bg-surface px-3 text-sm font-medium text-text hover:bg-background"><Users className="size-4" />Manage care team</Link> : null}{actions.map((a) => <Button key={a.action} type="button" size="sm" variant="secondary" disabled={!canManage || saving} onClick={() => void handleLifecycle(cohort.id, a.action)}>{a.label}</Button>)}{cohort.status.toUpperCase() === "DRAFT" ? <Button type="button" size="sm" variant="ghost" title="Edit cohort" disabled={!canManage || saving} onClick={() => openEdit(cohort)}><Pencil className="size-4" /><span className="sr-only">Edit cohort</span></Button> : null}{!["COMPLETED", "CANCELLED"].includes(cohort.status.toUpperCase()) ? <Button type="button" size="sm" variant="ghost" title="Cancel cohort" disabled={!canManage || saving} onClick={() => { setError(null); setCancelReason(""); setCancellingId(cohort.id); }}><X className="size-4 text-danger" /><span className="sr-only">Cancel cohort</span></Button> : null}</div></li>; })}
           </ul>
         )}
       </PanelBody>
@@ -3823,11 +4071,11 @@ function ProgrammeDetailsView({ programmeId }: { programmeId: string }) {
                 type="button"
                 size="sm"
                 variant="secondary"
-                disabled={!canManageProgrammes || programme.status !== "DRAFT"}
+                disabled={!canManageProgrammes || programme.status === "ARCHIVED"}
                 onClick={() => router.push(`/consultant/programmes/setup?edit=${programmeId}`)}
               >
                 <Pencil className="size-4" />
-                Edit draft
+                {programme.status === "DRAFT" ? "Edit draft" : "Edit programme"}
               </Button>
             </PanelHeader>
             <PanelBody>
@@ -4045,6 +4293,7 @@ export function ProgrammeAdminDashboard({
   programmeId?: string;
 }) {
   if (workflow === "setup") return <ProgrammeSetupForm programmeId={programmeId} />;
+  if (workflow === "journey" && programmeId) return <ProgrammeJourneyEditor programmeId={programmeId} />;
   if (workflow === "details" && programmeId) return <ProgrammeDetailsView programmeId={programmeId} />;
   if ((workflow === "enrolment" || workflow === "activation") && programmeId) return <ProgrammeDetailsView programmeId={programmeId} />;
   return <ProgrammesListView />;

@@ -169,7 +169,10 @@ export function ConsultantSidebar({
 }: ConsultantSidebarProps) {
   const pathname = usePathname();
   const { user } = useAuth();
-  const mainNavigation = consultantMainNavigation.filter((item) => canAccessConsultantRoute(user, item.href));
+  const isNajeAdmin = Boolean(user?.isStaff || user?.isSuperuser || user?.clinicAccess?.memberships?.some((membership) => membership.scope === "tenant" && membership.status === "active" && ["owner", "admin"].includes((membership.role ?? "").toLowerCase())));
+  const mainNavigation = consultantMainNavigation
+    .filter((item) => item.href !== "/consultant/consultants" || isNajeAdmin)
+    .filter((item) => canAccessConsultantRoute(user, item.href));
   const moreNavigation = consultantMoreNavigation.filter((item) => canAccessConsultantRoute(user, item.href));
   const secondaryNavigation = consultantSecondaryNavigation.filter((item) => canAccessConsultantRoute(user, item.href));
   const moreIsActive = moreNavigation.some((item) => isConsultantRouteActive(pathname ?? "", item.href));

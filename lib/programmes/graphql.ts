@@ -175,6 +175,7 @@ export type ProgrammeCareJourneyMilestone = {
   eventType: string;
   day: number;
   endDay?: number | null;
+  anchor: "cohort_start" | "patient_enrolment";
 };
 
 export type PublicProgrammeShareLink = {
@@ -951,6 +952,7 @@ export const CARE_PROGRAMME_FIELDS = gql`
       eventType
       day
       endDay
+      anchor
     }
   }
 `;
@@ -1466,6 +1468,7 @@ export const PUBLIC_PROGRAMME_SHARE_LINK_QUERY = gql`
         eventType
         day
         endDay
+        anchor
       }
       prices {
         id
@@ -2493,6 +2496,28 @@ export const UPDATE_DRAFT_CARE_PROGRAMME_MUTATION = gql`
   }
 `;
 
+export const UPDATE_CARE_PROGRAMME_MUTATION = gql`
+  ${CARE_PROGRAMME_FIELDS}
+  mutation UpdateCareProgramme($programmeId: UUID!, $data: CareProgrammeInput!) {
+    updateCareProgramme(programmeId: $programmeId, data: $data) {
+      programme {
+        ...CareProgrammeFields
+      }
+    }
+  }
+`;
+
+export const UPDATE_PROGRAMME_CARE_JOURNEY_MUTATION = gql`
+  ${CARE_PROGRAMME_FIELDS}
+  mutation UpdateProgrammeCareJourney($programmeId: UUID!, $items: GenericScalar!) {
+    updateProgrammeCareJourney(programmeId: $programmeId, items: $items) {
+      programme {
+        ...CareProgrammeFields
+      }
+    }
+  }
+`;
+
 export const ACTIVATE_CARE_PROGRAMME_MUTATION = gql`
   ${CARE_PROGRAMME_FIELDS}
   mutation ActivateCareProgramme($programmeId: UUID!) {
@@ -2678,6 +2703,50 @@ export type ProgrammeCareTeamCandidate = {
   displayName: string;
   roles: string[];
 };
+
+export type ProgrammeTeamMember = {
+  id: UUID;
+  role: string;
+  assignedUserId: UUID;
+  assignedUserDisplayName: string;
+  provider?: ProgrammeProviderSummary | null;
+  cohortId?: UUID | null;
+  active: boolean;
+  assignedAt: DateTimeString;
+  endedAt?: DateTimeString | null;
+};
+
+export const PROGRAMME_CARE_TEAM_QUERY = gql`
+  query ProgrammeCareTeam($programmeId: UUID!, $cohortId: UUID) {
+    programmeCareTeam(programmeId: $programmeId, cohortId: $cohortId) {
+      id role assignedUserId assignedUserDisplayName cohortId active assignedAt endedAt
+      provider { id displayName lifecycleStatus verificationStatus }
+    }
+  }
+`;
+
+export const PROGRAMME_TEAM_CANDIDATES_QUERY = gql`
+  query ProgrammeCareTeamCandidates($programmeId: UUID!) {
+    programmeCareTeamCandidates(programmeId: $programmeId) {
+      userId providerId displayName roles
+    }
+  }
+`;
+
+export const ASSIGN_PROGRAMME_TEAM_MUTATION = gql`
+  mutation AssignProgrammeTeam($programmeId: UUID!, $cohortId: UUID, $assignments: [CareTeamAssignmentInput]!) {
+    assignProgrammeCareTeam(programmeId: $programmeId, cohortId: $cohortId, assignments: $assignments) {
+      programme { id }
+      assignments { id role assignedUserId assignedUserDisplayName cohortId active }
+    }
+  }
+`;
+
+export const ProgrammeCareTeamRoleOptions = [
+  { value: "DOCTOR", label: "Doctor" },
+  { value: "NURSE", label: "Nurse" },
+  { value: "CARE_COORDINATOR", label: "Care coordinator" },
+] as const;
 
 export const PROGRAMME_CARE_TEAM_CANDIDATES_QUERY = gql`
   query ProgrammeCareTeamCandidates($enrolmentId: UUID!) {

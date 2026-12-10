@@ -32,6 +32,7 @@ type LabResult = {
   referenceRange: string | null;
   flag: string | null;
   resultedAt: string;
+  attachments: { id: string; originalName: string; fileUrl: string }[];
   criticalFlags: CriticalFlag[];
 };
 
@@ -226,6 +227,11 @@ function LabOrderCard({ item, onRefetch: _onRefetch }: { item: PendingLabReview;
                       {r.result.resultedAt ? (
                         <p className="text-xs text-muted">{formatDate(r.result.resultedAt)}</p>
                       ) : null}
+                      {r.result.attachments.map((attachment) => (
+                        <a key={attachment.id} href={attachment.fileUrl} target="_blank" rel="noopener noreferrer" className="mt-2 block text-xs font-medium text-primary underline underline-offset-4">
+                          Open report: {attachment.originalName}
+                        </a>
+                      ))}
                       {r.result.criticalFlags.length > 0 ? (
                         <p className="mt-1 text-xs text-danger font-medium">
                           ⚠ Critical — severity: {r.result.criticalFlags[0].severity}
@@ -323,7 +329,7 @@ export function GraphqlLabsList() {
         <FlaskConical className="size-8 text-muted/40" />
         <div className="space-y-1">
           <p className="text-sm font-medium text-text">No pending lab reviews</p>
-          <p className="text-xs text-muted">Results will appear here once uploaded by the laboratory.</p>
+          <p className="text-xs text-muted">Record incoming results from the consultation’s Lab Orders section, or add a report from the patient’s Documents page.</p>
         </div>
       </div>
     );

@@ -283,6 +283,10 @@ function CreatePrescriptionForm({
       setAlert({ type: "error", message: "Add at least one medication with a drug name and dosage." });
       return;
     }
+    if (valid.some((item) => !/^\d+$/.test(item.duration.trim()) || Number(item.duration) < 1 || !item.instructions.trim())) {
+      setAlert({ type: "error", message: "Enter a valid duration in days and instructions for every medication." });
+      return;
+    }
     setAlert(null);
     try {
       await createPrescription({
@@ -292,9 +296,9 @@ function CreatePrescriptionForm({
             drugName: item.drugName.trim(),
             dosage: item.dosage.trim(),
             frequency: item.frequency,
-            duration: item.duration.trim() || undefined,
+            duration: Number(item.duration),
             route: item.route || undefined,
-            instructions: item.instructions.trim() || undefined,
+            instructions: item.instructions.trim(),
           })),
         },
         refetchQueries: [
@@ -387,22 +391,27 @@ function CreatePrescriptionForm({
               </div>
 
               <div className="space-y-1.5">
-                <Label htmlFor={`duration-${idx}`}>Duration (optional)</Label>
+                <Label htmlFor={`duration-${idx}`}>Duration (days) <span className="text-danger">*</span></Label>
                 <Input
                   id={`duration-${idx}`}
-                  placeholder="e.g. 30 days"
+                  type="number"
+                  min={1}
+                  step={1}
+                  placeholder="e.g. 30"
                   value={item.duration}
                   onChange={(e) => updateItem(idx, "duration", e.target.value)}
+                  required
                 />
               </div>
 
               <div className="space-y-1.5 sm:col-span-2">
-                <Label htmlFor={`instructions-${idx}`}>Instructions (optional)</Label>
+                <Label htmlFor={`instructions-${idx}`}>Instructions <span className="text-danger">*</span></Label>
                 <Input
                   id={`instructions-${idx}`}
                   placeholder="e.g. Take with food"
                   value={item.instructions}
                   onChange={(e) => updateItem(idx, "instructions", e.target.value)}
+                  required
                 />
               </div>
             </div>

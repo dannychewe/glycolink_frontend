@@ -38,6 +38,11 @@ export const consultantMainNavigation: ConsultantNavigationItem[] = [
     icon: "pcq",
   },
   {
+    label: "Naje Consultants",
+    href: "/consultant/consultants",
+    icon: "organization",
+  },
+  {
     label: "Monitoring",
     href: "/consultant/monitoring",
     icon: "monitoring",

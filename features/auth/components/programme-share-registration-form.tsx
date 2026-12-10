@@ -172,7 +172,7 @@ export function ProgrammeShareRegistrationForm({ token }: { token: string }) {
               <PanelTitle icon={Icons.appointments}>Your care journey</PanelTitle>
             </PanelHeader>
             <PanelBody>
-              <p className="text-xs leading-5 text-muted">What to expect after you join, day by day.</p>
+              <p className="text-xs leading-5 text-muted">Milestones are timed from the cohort start or your enrolment date.</p>
               <ol className="relative mt-5 space-y-6 border-l border-border pl-6">
                 {sortedCareJourney.map((item) => (
                   <li key={`${item.day}-${item.title}`} className="relative">
@@ -181,7 +181,7 @@ export function ProgrammeShareRegistrationForm({ token }: { token: string }) {
                       {dayRangeLabel(item.day, item.endDay)}
                     </p>
                     <p className="mt-1 text-sm font-medium text-text">{item.title}</p>
-                    <p className="text-xs text-muted">{careJourneyEventLabel(item.eventType)}</p>
+                    <p className="text-xs text-muted">{careJourneyEventLabel(item.eventType)} · {item.anchor === "cohort_start" ? "From cohort start" : "From your enrolment"}</p>
                   </li>
                 ))}
               </ol>

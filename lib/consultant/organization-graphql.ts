@@ -67,6 +67,23 @@ export const ORGANIZATION_PROVIDERS_QUERY = gql`
   }
 `;
 
+export const NAJE_CONSULTANTS_QUERY = gql`
+  query NajeConsultants($search: String) {
+    najeConsultants(search: $search) {
+      id displayName email lifecycleStatus verificationStatus tenantRole membershipStatus
+    }
+  }
+`;
+
+export const NAJE_ADMIN_ORGANIZATION_QUERY = gql`
+  query NajeAdminOrganization {
+    adminOrganizations(page: 1, limit: 1) {
+      items { id name }
+      total
+    }
+  }
+`;
+
 export const ORGANIZATION_PROVIDER_INVITES_QUERY = gql`
   query ConsultantOrganizationProviderInvites($organizationId: UUID!, $status: String) {
     organizationProviderInvites(organizationId: $organizationId, status: $status) {

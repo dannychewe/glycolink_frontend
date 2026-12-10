@@ -21,6 +21,7 @@ export const PENDING_LAB_REVIEWS_QUERY = gql`
           unit
           referenceRange
           flag
+          attachments { id originalName fileUrl }
           resultedAt
           criticalFlags {
             id
@@ -50,8 +51,10 @@ export const LAB_ORDERS_BY_ENCOUNTER_QUERY = gql`
           valueText
           valueNumeric
           unit
+          referenceRange
           flag
           resultedAt
+          attachments { id originalName fileUrl }
         }
       }
     }
@@ -70,6 +73,23 @@ export const CREATE_LAB_ORDER_MUTATION = gql`
           testName
           priority
         }
+      }
+    }
+  }
+`;
+
+export const RECORD_CONSULTANT_LAB_RESULT_MUTATION = gql`
+  mutation ConsultantRecordLabResult($testId: UUID!, $data: LabResultInput!, $file: Upload) {
+    recordConsultantLabResult(testId: $testId, data: $data, file: $file) {
+      result {
+        id
+        valueText
+        valueNumeric
+        unit
+        referenceRange
+        flag
+        resultedAt
+        attachments { id originalName fileUrl }
       }
     }
   }

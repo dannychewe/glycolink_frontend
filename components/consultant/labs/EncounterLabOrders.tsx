@@ -2,10 +2,11 @@
 
 import { FormEvent, useState } from "react";
 import { useMutation, useQuery } from "@apollo/client";
-import { Plus, Trash2, CheckCircle, AlertCircle, FlaskConical } from "lucide-react";
+import { Plus, Trash2, CheckCircle, AlertCircle, FlaskConical, Paperclip } from "lucide-react";
 import {
   CREATE_LAB_ORDER_MUTATION,
   LAB_ORDERS_BY_ENCOUNTER_QUERY,
+  RECORD_CONSULTANT_LAB_RESULT_MUTATION,
   LAB_PRIORITY_OPTIONS,
   LAB_TEST_SUGGESTIONS,
 } from "@/lib/consultant/labs-graphql";
@@ -23,7 +24,9 @@ type LabTestResult = {
   valueNumeric: number | null;
   unit: string | null;
   flag: string | null;
+  referenceRange: string | null;
   resultedAt: string;
+  attachments: { id: string; originalName: string; fileUrl: string }[];
 };
 
 type LabTest = {
@@ -86,7 +89,7 @@ function InlineAlert({ alert, onDismiss }: { alert: AlertState; onDismiss: () =>
 
 // ─── Existing Orders ──────────────────────────────────────
 
-function LabOrderRow({ order }: { order: LabOrder }) {
+function LabOrderRow({ order, encounterId }: { order: LabOrder; encounterId: string }) {
   const [expanded, setExpanded] = useState(false);
 
   return (
@@ -116,25 +119,96 @@ function LabOrderRow({ order }: { order: LabOrder }) {
               {test.results.length > 0 ? (
                 <div className="mt-2 space-y-1">
                   {test.results.map((r) => (
-                    <div key={r.id} className="flex items-center gap-3 text-sm">
-                      <span className="font-semibold text-text">
-                        {r.valueNumeric != null ? r.valueNumeric : r.valueText ?? "—"}
-                        {r.unit ? ` ${r.unit}` : ""}
-                      </span>
-                      {r.flag ? <Badge variant={flagVariant(r.flag)}>{r.flag}</Badge> : null}
-                      <span className="text-xs text-muted">{formatDate(r.resultedAt)}</span>
+                    <div key={r.id} className="space-y-1">
+                      <div className="flex flex-wrap items-center gap-3 text-sm">
+                        <span className="font-semibold text-text">
+                          {r.valueNumeric != null ? r.valueNumeric : r.valueText ?? "—"}
+                          {r.unit ? ` ${r.unit}` : ""}
+                        </span>
+                        {r.flag ? <Badge variant={flagVariant(r.flag)}>{r.flag}</Badge> : null}
+                        <span className="text-xs text-muted">{formatDate(r.resultedAt)}</span>
+                        {r.referenceRange ? <span className="text-xs text-muted">Reference: {r.referenceRange}</span> : null}
+                      </div>
+                      {r.attachments.map((attachment) => (
+                        <a key={attachment.id} href={attachment.fileUrl} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 text-xs font-medium text-primary underline underline-offset-4">
+                          <Paperclip className="size-3" /> {attachment.originalName}
+                        </a>
+                      ))}
                     </div>
                   ))}
                 </div>
               ) : (
                 <p className="mt-1 text-xs text-muted italic">Awaiting result</p>
               )}
+              {(order.status === "ORDERED" || order.status === "SAMPLE_COLLECTED") ? (
+                <RecordLabResultForm testId={test.id} encounterId={encounterId} />
+              ) : null}
             </div>
           ))}
         </div>
       ) : null}
     </div>
   );
+}
+
+function RecordLabResultForm({ testId, encounterId }: { testId: string; encounterId: string }) {
+  const [open, setOpen] = useState(false);
+  const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [recordResult, { loading }] = useMutation(RECORD_CONSULTANT_LAB_RESULT_MUTATION);
+
+  async function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setErrorMessage(null);
+    const form = event.currentTarget;
+    const values = new FormData(form);
+    const numeric = String(values.get("valueNumeric") ?? "").trim();
+    const text = String(values.get("valueText") ?? "").trim();
+    const file = values.get("file") as File | null;
+    if (!numeric && !text) {
+      setErrorMessage("Enter a numeric or text result.");
+      return;
+    }
+    try {
+      await recordResult({
+        variables: {
+          testId,
+          data: {
+            ...(numeric ? { valueNumeric: Number(numeric) } : { valueText: text }),
+            unit: String(values.get("unit") ?? "").trim() || null,
+            referenceRange: String(values.get("referenceRange") ?? "").trim() || null,
+            flag: String(values.get("flag") ?? "").trim() || null,
+          },
+          file: file?.size ? file : null,
+        },
+        refetchQueries: [{ query: LAB_ORDERS_BY_ENCOUNTER_QUERY, variables: { encounterId } }],
+      });
+      setOpen(false);
+      form.reset();
+    } catch (error) {
+      setErrorMessage(getGraphQLErrorMessage(error, "Unable to save this lab result."));
+    }
+  }
+
+  return open ? (
+    <form onSubmit={(event) => void submit(event)} className="mt-3 space-y-3 border-t border-border pt-3">
+      <p className="text-xs font-semibold text-text">Record incoming result</p>
+      {errorMessage ? <p role="alert" className="text-xs text-danger">{errorMessage}</p> : null}
+      <div className="grid gap-2 sm:grid-cols-2">
+        <Input name="valueNumeric" type="number" step="any" placeholder="Numeric result" />
+        <Input name="valueText" placeholder="Text result (if not numeric)" />
+        <Input name="unit" placeholder="Unit (e.g. mmol/L)" />
+        <Input name="referenceRange" placeholder="Reference range" />
+        <select name="flag" defaultValue="" className="h-10 rounded-xl border border-border bg-background px-3 text-sm text-text">
+          <option value="">No flag</option><option value="NORMAL">Normal</option><option value="LOW">Low</option><option value="HIGH">High</option><option value="ABNORMAL">Abnormal</option><option value="CRITICAL">Critical</option>
+        </select>
+        <Input name="file" type="file" accept=".pdf,.jpg,.jpeg,.png" aria-label="Attach lab report" />
+      </div>
+      <div className="flex gap-2">
+        <Button type="submit" size="sm" disabled={loading}>{loading ? "Saving..." : "Save result"}</Button>
+        <Button type="button" size="sm" variant="secondary" disabled={loading} onClick={() => setOpen(false)}>Cancel</Button>
+      </div>
+    </form>
+  ) : <button type="button" onClick={() => setOpen(true)} className="mt-3 text-xs font-medium text-primary hover:underline">Record result / attach report</button>;
 }
 
 // ─── Create Order Form ────────────────────────────────────
@@ -289,7 +363,7 @@ export function EncounterLabOrders({
       {orders.length > 0 ? (
         <div className="space-y-2">
           {orders.map((order) => (
-            <LabOrderRow key={order.id} order={order} />
+            <LabOrderRow key={order.id} order={order} encounterId={encounterId} />
           ))}
         </div>
       ) : (

@@ -513,11 +513,16 @@ function CarePlanPanel({
                   Provider notes: {carePlan.internalNotes}
                 </p>
               ) : null}
+              {carePlan.status === "DRAFT" && carePlan.versionNumber > 1 ? (
+                <p className="mt-3 rounded-lg border border-warning/30 bg-warning/10 px-3 py-2 text-sm text-warning">
+                  This is a draft revision. The currently active care plan remains in effect until this revision is approved.
+                </p>
+              ) : null}
             </div>
             <div className="flex flex-wrap gap-2">
-              <Button type="button" size="sm" variant="secondary" disabled={!canManage} onClick={() => setEditOpen(true)}>
+              <Button type="button" size="sm" variant="secondary" disabled={!canManage || carePlan.status === "PENDING_APPROVAL"} onClick={() => setEditOpen(true)}>
                 <Pencil className="size-4" />
-                {carePlan.status === "DRAFT" ? "Edit care plan" : "Create revision"}
+                {carePlan.status === "PENDING_APPROVAL" ? "Awaiting approval" : carePlan.status === "DRAFT" ? "Edit care plan" : "Revise care plan"}
               </Button>
               <Button type="button" size="sm" variant="secondary" disabled={!canManage || saving || carePlan.status !== "DRAFT"} onClick={() => void handleLifecycle("submit")}>
                 Submit for approval
@@ -547,6 +552,11 @@ function CarePlanPanel({
         >
           <form onSubmit={(event) => void (editing ? handleRevision(event) : handleCreate(event))} className="space-y-3">
             {error ? <p className="rounded-lg border border-danger/30 bg-danger/5 px-3 py-2 text-sm text-danger">{error}</p> : null}
+            {editing && carePlan?.status !== "DRAFT" ? (
+              <p className="rounded-lg border border-warning/30 bg-warning/10 px-3 py-2 text-sm text-warning">
+                This creates a draft revision. The active plan stays in effect until the revision is approved and activated.
+              </p>
+            ) : null}
             <StructuredCarePlanFields
               title={title}
               summary={summary}
