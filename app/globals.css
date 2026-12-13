@@ -89,16 +89,16 @@
 
   h1,
   h2 {
-    @apply text-balance font-semibold tracking-tight;
+    @apply text-balance font-semibold tracking-tight text-ink;
   }
 
   h3,
   h4 {
-    @apply text-balance font-semibold tracking-tight;
+    @apply text-balance font-semibold tracking-tight text-ink;
   }
 
   p {
-    @apply text-pretty text-base leading-7;
+    @apply text-pretty text-base leading-7 text-muted;
   }
 }
 
@@ -129,6 +129,10 @@
   .consultant-workspace {
     min-width: 0;
     overflow-wrap: anywhere;
+  }
+
+  .consultant-workspace :where(h1, h2, h3, h4, p) {
+    color: inherit;
   }
 
   .consultant-workspace :where(.grid > *, .flex > *) {

@@ -29,19 +29,19 @@ export function DetailModal({
     >
       <div
         className={cn(
-          "flex h-[92vh] w-full flex-col rounded-t-[1.5rem] bg-surface shadow-subtle sm:h-auto sm:max-h-[90vh] sm:max-w-3xl sm:rounded-[1.5rem]",
+          "relative z-10 flex h-[92vh] w-full flex-col overflow-hidden rounded-t-[1.5rem] border border-border bg-white text-text shadow-subtle sm:h-auto sm:max-h-[90vh] sm:max-w-3xl sm:rounded-[1.5rem]",
           className,
         )}
         onClick={(event) => event.stopPropagation()}
       >
-        <div className="border-b border-border px-5 py-4 sm:px-6">
-          <h2 id="detail-modal-title" className="text-lg font-semibold text-text">
+        <div className="shrink-0 border-b border-border bg-white px-5 py-4 sm:px-6">
+          <h2 id="detail-modal-title" className="break-words text-lg font-semibold leading-snug text-text">
             {title}
           </h2>
-          {subtitle ? <p className="mt-1 text-sm text-muted">{subtitle}</p> : null}
+          {subtitle ? <p className="mt-1 break-words text-sm text-muted">{subtitle}</p> : null}
         </div>
-        <div className="flex-1 overflow-y-auto px-5 py-5 sm:px-6">{children}</div>
-        {footer ? <div className="border-t border-border px-5 py-4 sm:px-6">{footer}</div> : null}
+        <div className="min-h-0 min-w-0 flex-1 overflow-y-auto bg-white px-5 py-5 [overflow-wrap:anywhere] sm:px-6">{children}</div>
+        {footer ? <div className="shrink-0 border-t border-border bg-white px-5 py-4 sm:px-6">{footer}</div> : null}
       </div>
     </div>
   );

@@ -2693,7 +2693,7 @@ function ProgrammeSharedPlansPanel({
           </p>
         ) : null}
         {creating || editingPlan ? (
-          <section className="fixed inset-0 z-50 flex flex-col overflow-hidden bg-background" aria-labelledby="programme-plan-editor-title">
+          <section className="fixed inset-0 z-50 flex flex-col overflow-hidden bg-white" aria-labelledby="programme-plan-editor-title">
             <header className="sticky top-0 z-10 flex flex-wrap items-center justify-between gap-3 border-b border-border bg-surface px-4 py-3 sm:px-8">
               <div className="flex min-w-0 items-center gap-3"><Button type="button" size="sm" variant="secondary" disabled={saving} onClick={() => closeEditor()}>Back</Button><div className="min-w-0"><h2 id="programme-plan-editor-title" className="truncate text-base font-semibold">{activePlan ? "Edit plan" : "Create plan"}</h2><p className="truncate text-xs text-muted">{planTitleForType(normalizedPlanType)}</p></div></div>
               <div className="flex items-center gap-3">
@@ -3580,7 +3580,7 @@ function ProgrammeCohortsPanel({ programmeId, canManage }: { programmeId: string
                 placeholder="e.g. January 2027 intake"
               />
             </div>
-            <div className="grid gap-3 md:grid-cols-2">
+            <div className="grid min-w-0 gap-3 md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
               <div className="space-y-1.5">
                 <Label htmlFor="cohort-starts-at">Start date</Label>
                 <Input
@@ -3645,7 +3645,7 @@ function ProgrammeCohortsPanel({ programmeId, canManage }: { programmeId: string
                 />
               </div>
             </div>
-            <div className="flex justify-end gap-2">
+            <div className="flex flex-wrap justify-end gap-2">
               <Button type="button" size="sm" variant="secondary" disabled={saving} onClick={() => setEditing(null)}>
                 Cancel
               </Button>
