@@ -1,5 +1,6 @@
 "use client";
 import { ProgrammeProviderOfferSettings } from "@/components/consultant/programmes/ProgrammeProviderOfferSettings";
+import { ProgrammePricingPanel } from "@/components/consultant/programmes/ProgrammePricingPanel";
 
 import { FormEvent, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
@@ -127,7 +128,7 @@ type CarePlanProgrammesData = {
   carePlanProgrammes: CarePlanProgramme[];
 };
 
-type ProgrammePlanTab = "overview" | "general" | "meal" | "exercise" | "patients" | "cohorts" | "journey" | "sharing" | "settings";
+type ProgrammePlanTab = "overview" | "general" | "meal" | "exercise" | "patients" | "cohorts" | "journey" | "sharing" | "pricing" | "settings";
 
 type ProgrammePlanForm = {
   title: string;
@@ -239,6 +240,7 @@ const programmePlanTabs: Array<{ key: ProgrammePlanTab; label: string }> = [
   { key: "cohorts", label: "Cohorts" },
   { key: "journey", label: "Care Journey" },
   { key: "sharing", label: "Sharing" },
+  { key: "pricing", label: "Pricing" },
   { key: "settings", label: "Settings" },
 ];
 
@@ -4103,6 +4105,8 @@ function ProgrammeDetailsView({ programmeId }: { programmeId: string }) {
             </PanelBody>
           </Panel>
         ) : null}
+
+        {activeTab === "pricing" ? <ProgrammePricingPanel programmeId={programmeId} /> : null}
 
         {activeTab === "settings" ? (
           <Panel>
