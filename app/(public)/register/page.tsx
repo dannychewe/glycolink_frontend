@@ -1,19 +1,5 @@
-import { Suspense } from "react";
-import { AuthCard } from "@/features/auth/components/auth-card";
-import { AuthForm } from "@/features/auth/components/auth-form";
-import { PublicOnly } from "@/features/auth/components/public-only";
+import { redirect } from "next/navigation";
 
 export default function RegisterPage() {
-  return (
-    <PublicOnly>
-      <AuthCard
-        title="Create your account"
-        description="Join Naje Health to start your structured diabetes care programme."
-      >
-        <Suspense>
-          <AuthForm mode="register" />
-        </Suspense>
-      </AuthCard>
-    </PublicOnly>
-  );
+  redirect("https://play.google.com/store/apps/details?id=com.najehealth.app");
 }

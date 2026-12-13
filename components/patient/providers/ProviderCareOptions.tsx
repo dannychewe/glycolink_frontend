@@ -237,14 +237,11 @@ export function ProviderCareOptions({
                   {!isAuthenticated ? (
                     <Button
                       variant="secondary"
-                      href={`/register?next=${encodeURIComponent(`${destination}?programme=${selected.id}`)}`}
-                      onClick={() =>
-                        rememberCareDestination(
-                          `${destination}?programme=${selected.id}`,
-                        )
-                      }
+                      href="https://play.google.com/store/apps/details?id=com.najehealth.app"
+                      target="_blank"
+                      rel="noreferrer"
                     >
-                      Create account
+                      Get the Naje Health app
                     </Button>
                   ) : null}
                 </div>

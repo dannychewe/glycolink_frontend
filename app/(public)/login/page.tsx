@@ -1,6 +1,7 @@
 import { AuthCard } from "@/features/auth/components/auth-card";
 import { AuthForm } from "@/features/auth/components/auth-form";
 import { PublicOnly } from "@/features/auth/components/public-only";
+import { PatientAppNotice } from "@/features/auth/components/patient-app-notice";
 
 type LoginPageProps = {
   searchParams: Promise<{ reason?: string }>;
@@ -17,11 +18,11 @@ export default async function LoginPage({ searchParams }: LoginPageProps) {
   return (
     <PublicOnly>
       <AuthCard
-        title="Sign in to Naje Health"
-        description="Access your diabetes care programme."
+        title="Welcome back"
         notice={notice}
       >
-        <AuthForm mode="login" />
+        <PatientAppNotice />
+        <AuthForm />
       </AuthCard>
     </PublicOnly>
   );

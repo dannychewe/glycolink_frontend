@@ -31,7 +31,16 @@ export function Footer() {
             <ul className="space-y-3">
               <li><Link href="/how-it-works" className={linkClass}>How it works</Link></li>
               <li><Link href="/our-team" className={linkClass}>Naje Health clinicians</Link></li>
-              <li><Link href="/register" className={linkClass}>Get started</Link></li>
+              <li>
+                <a
+                  href="https://play.google.com/store/apps/details?id=com.najehealth.app"
+                  target="_blank"
+                  rel="noreferrer"
+                  className={linkClass}
+                >
+                  Download the app
+                </a>
+              </li>
             </ul>
           </nav>
 

@@ -33,12 +33,14 @@ export function CTASection() {
           </p>
           <div className="mt-8 flex flex-col gap-4 sm:flex-row sm:items-center">
             <Button
-              href="/register"
+              href="https://play.google.com/store/apps/details?id=com.najehealth.app"
               variant="inverse"
               size="lg"
               className="px-6"
+              target="_blank"
+              rel="noreferrer"
             >
-              Get started <ArrowRight className="size-4" />
+              Download the app <ArrowRight className="size-4" />
             </Button>
             <Link
               href="/how-it-works"

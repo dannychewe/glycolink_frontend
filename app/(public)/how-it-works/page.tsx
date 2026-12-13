@@ -129,8 +129,13 @@ export default function HowItWorksPage() {
               connected journey.
             </p>
             <div className="mt-8 flex flex-col gap-4 sm:flex-row sm:items-center">
-              <Button href="/register" size="lg">
-                Get started
+              <Button
+                href="https://play.google.com/store/apps/details?id=com.najehealth.app"
+                size="lg"
+                target="_blank"
+                rel="noreferrer"
+              >
+                Download the app
               </Button>
               <a
                 href="#care-journey"
@@ -287,8 +292,14 @@ export default function HowItWorksPage() {
                 Get started with Naje Health and take the next step with our clinical team.
               </p>
               <div className="mt-8 flex flex-col justify-center gap-4 sm:flex-row">
-                <Button href="/register" variant="inverse" size="lg">
-                  Get started
+                <Button
+                  href="https://play.google.com/store/apps/details?id=com.najehealth.app"
+                  variant="inverse"
+                  size="lg"
+                  target="_blank"
+                  rel="noreferrer"
+                >
+                  Download the app
                 </Button>
                 <Link href="/our-team" className="inline-flex items-center justify-center gap-2 rounded-xl px-5 py-3 text-sm font-semibold text-white transition-colors hover:bg-white/10">
                   Meet Naje Health clinicians <ArrowRight className="size-4" />

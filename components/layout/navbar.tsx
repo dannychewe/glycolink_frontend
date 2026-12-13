@@ -78,8 +78,13 @@ export function Navbar() {
               <Button href="/login" variant="secondary" size="sm">
                 Log in
               </Button>
-              <Button href="/register" size="sm">
-                Get started
+              <Button
+                href="https://play.google.com/store/apps/details?id=com.najehealth.app"
+                size="sm"
+                target="_blank"
+                rel="noreferrer"
+              >
+                Get the app
               </Button>
             </>
           )}
@@ -131,8 +136,13 @@ export function Navbar() {
                 <Button href="/login" variant="secondary" fullWidth>
                   Log in
                 </Button>
-                <Button href="/register" fullWidth>
-                  Get started
+                <Button
+                  href="https://play.google.com/store/apps/details?id=com.najehealth.app"
+                  fullWidth
+                  target="_blank"
+                  rel="noreferrer"
+                >
+                  Get the app
                 </Button>
               </>
             )}
