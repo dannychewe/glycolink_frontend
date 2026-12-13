@@ -78,7 +78,7 @@ const questions = [
 
 const appViews = [
   {
-    image: "/images/mobile app/naje-health-log-glucose.png",
+    image: "/images/mobile app/naje-health-log-glucose-transparent.png",
     alt: "Naje Health app screen for recording a glucose reading and its context",
     eyebrow: "Record",
     title: "Log a reading with context.",
@@ -94,7 +94,7 @@ const appViews = [
       "See your daily care-plan tasks and keep track of what you have completed.",
   },
   {
-    image: "/images/mobile app/naje-health-trends.png",
+    image: "/images/mobile app/naje-health-trends-transparent.png",
     alt: "Naje Health app showing glucose trends over seven days",
     eyebrow: "Review",
     title: "See readings over time.",
@@ -102,7 +102,7 @@ const appViews = [
       "Review glucose patterns across different time periods and bring that context to follow-up.",
   },
   {
-    image: "/images/mobile app/naje-health-video-call.png",
+    image: "/images/mobile app/naje-health-video-call-transparent.png",
     alt: "Naje Health app video consultation with a clinician",
     eyebrow: "Stay connected",
     title: "Meet with Naje Health clinicians.",
@@ -217,7 +217,10 @@ export default function HowItWorksPage() {
           <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 sm:gap-6">
             {appViews.map(({ image, alt, eyebrow, title, description }, index) => (
               <article key={title} className="min-w-0 rounded-[1.75rem] bg-surface p-3 sm:p-4">
-                <div className="relative flex h-[390px] items-center justify-center overflow-hidden rounded-[1.25rem] bg-primary-50 sm:h-[430px]">
+                <div
+                  className="relative flex h-[390px] items-center justify-center overflow-hidden rounded-[1.25rem] sm:h-[430px]"
+                  style={{ backgroundColor: "var(--color-primary-600)" }}
+                >
                   <div className="relative h-[350px] w-[166px] drop-shadow-xl sm:h-[390px] sm:w-[185px]">
                     <Image
                       src={image}
