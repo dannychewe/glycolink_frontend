@@ -78,7 +78,7 @@ export async function generateMetadata({ params }: ClinicianDetailPageProps): Pr
   if (!provider) {
     return {
       title: "Clinician Profile | Naje Health",
-      description: "View clinician profile and diabetes care details from the Naje Health care team.",
+      description: "View clinician profile and diabetes care details from the Naje Health clinical team.",
     };
   }
 

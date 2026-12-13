@@ -11,7 +11,7 @@ import {
   Home,
   X,
 } from "lucide-react";
-import { CANCEL_APPOINTMENT_MUTATION } from "@/lib/bookings/graphql";
+import { CANCEL_APPOINTMENT_MUTATION, RESPOND_APPOINTMENT_FOLLOW_UP_MUTATION } from "@/lib/bookings/graphql";
 import type { WorkspaceAppointment } from "@/lib/consultant/patient-workspace-graphql";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -87,6 +87,7 @@ function isCancellable(status: string | null) {
 }
 
 function isUpcoming(appointment: WorkspaceAppointment) {
+  if (appointment.status?.toLowerCase() === "in_progress" && ["REQUESTED", "ACCEPTED"].includes(appointment.followUpStatus ?? "")) return true;
   if (!appointment.startsAt) return false;
   const s = (appointment.status ?? "").toLowerCase();
   return (
@@ -199,9 +200,13 @@ function CancelModal({
 function AppointmentRow({
   appointment,
   onCancel,
+  onFollowUpResponse,
+  followUpBusy,
 }: {
   appointment: WorkspaceAppointment;
   onCancel: () => void;
+  onFollowUpResponse: (appointment: WorkspaceAppointment, accept: boolean) => void;
+  followUpBusy: boolean;
 }) {
   const status = (appointment.status ?? "").toLowerCase();
   const upcoming = isUpcoming(appointment);
@@ -254,6 +259,32 @@ function AppointmentRow({
             Completed {formatDateTime(appointment.completedAt)}
           </p>
         ) : null}
+        {appointment.followUpStatus === "REQUESTED" ? (
+          <div className="mt-3 space-y-3 rounded-xl border border-primary/20 bg-primary/5 p-3">
+            <div>
+              <p className="text-sm font-semibold text-text">Patient requested a follow-up</p>
+              <p className="mt-1 text-xs text-muted">Approving lets both of you rejoin this appointment.</p>
+              {appointment.followUpMessage ? <p className="mt-2 text-sm text-text">{appointment.followUpMessage}</p> : null}
+            </div>
+            <div className="flex flex-wrap gap-2">
+              <Button type="button" size="sm" disabled={followUpBusy} onClick={() => onFollowUpResponse(appointment, true)}>
+                {followUpBusy ? "Saving…" : "Approve follow-up"}
+              </Button>
+              <Button type="button" size="sm" variant="secondary" disabled={followUpBusy} onClick={() => onFollowUpResponse(appointment, false)}>
+                Decline
+              </Button>
+            </div>
+          </div>
+        ) : null}
+        {status === "in_progress" && appointment.followUpStatus === "ACCEPTED" ? (
+          <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
+            <p className="text-xs text-primary">Follow-up approved. Both participants can rejoin this appointment.</p>
+            <a className="text-sm font-semibold text-primary underline underline-offset-4" href={`/consultant/appointments/${appointment.id}/video`}>Open video room</a>
+          </div>
+        ) : null}
+        {appointment.followUpStatus === "DECLINED" && appointment.followUpResponseMessage ? (
+          <p className="mt-2 text-xs text-muted">Follow-up response: {appointment.followUpResponseMessage}</p>
+        ) : null}
       </div>
       <div className="flex items-center gap-2">
         {upcoming && isCancellable(appointment.status) ? (
@@ -283,6 +314,23 @@ export function PatientAppointmentsTab({
   const [cancelling, setCancelling] = useState<WorkspaceAppointment | null>(
     null,
   );
+  const [respondToFollowUp] = useMutation(RESPOND_APPOINTMENT_FOLLOW_UP_MUTATION);
+  const [followUpBusyId, setFollowUpBusyId] = useState<string | null>(null);
+  const [followUpError, setFollowUpError] = useState<string | null>(null);
+
+  async function handleFollowUpResponse(appointment: WorkspaceAppointment, accept: boolean) {
+    if (followUpBusyId) return;
+    setFollowUpBusyId(appointment.id);
+    setFollowUpError(null);
+    try {
+      await respondToFollowUp({ variables: { appointmentId: appointment.id, accept } });
+      onChanged();
+    } catch {
+      setFollowUpError("We couldn’t update this follow-up request. Please try again.");
+    } finally {
+      setFollowUpBusyId(null);
+    }
+  }
 
   const upcomingCount = appointments.filter(isUpcoming).length;
   const pastCount = appointments.filter(isPast).length;
@@ -319,6 +367,8 @@ export function PatientAppointmentsTab({
         />
       </header>
 
+      {followUpError ? <p role="alert" className="text-sm text-danger">{followUpError}</p> : null}
+
       {visible.length === 0 ? (
         <p className="border-y border-border py-8 text-center text-sm text-muted">
           {filter === "upcoming"
@@ -334,6 +384,8 @@ export function PatientAppointmentsTab({
               key={a.id}
               appointment={a}
               onCancel={() => setCancelling(a)}
+              onFollowUpResponse={(item, accept) => void handleFollowUpResponse(item, accept)}
+              followUpBusy={followUpBusyId === a.id}
             />
           ))}
         </div>

@@ -6,7 +6,7 @@ The reusable frontend foundation every screen composes from. Its job is to end t
 
 ## Ratified decisions (locked)
 
-1. **Canonical palette = Design System spec (doc 03): teal `#127C86` primary, flat, bordered, no shadows/gradients.** The legacy `tailwind.config.ts` (blue `#1565C0`, `subtle`/`soft` shadows, `hero-grid`/`clinical-grid` gradient textures) is **deprecated** and migrates to the token layer. This matches the saved flat/bordered UI preference.
+1. **Canonical palette = Naje Health blue `#3A7BD5`, navy `#1C2E4F`, and care teal `#0D9488`**, with semantic status colors documented in doc 03. Palette values live in `app/globals.css` and are surfaced as Tailwind tokens in `tailwind.config.ts`.
 2. **Charts use Recharts** (`npm i recharts`), isolated behind an internal `ChartProvider` adapter so no screen depends on the library directly.
 
 ## Repo reality (grounding)
@@ -116,28 +116,28 @@ glycolink-front/
 
 ## 2. Design Tokens
 
-**Architecture:** tokens live as **CSS custom properties in `lib/design-tokens/tokens.css`** (single source of truth, themeable, dark-mode-ready), surfaced to Tailwind as semantic utilities, mirrored in `tokens.ts` for TS. **Components reference semantic tokens only — never raw hex.**
+**Architecture:** palette tokens live as **CSS custom properties in `app/globals.css`**, surfaced to Tailwind as semantic utilities. **Components reference semantic tokens only — never raw hex.**
 
 ```
 Primitive tokens (raw scale) → Semantic tokens (intent) → Component tokens (optional)
---teal-500: #127C86          → --color-action: var(--teal-500)
+--color-primary-500: #3A7BD5 → --color-action: var(--color-primary-500)
 ```
 
 **Naming convention:** `--{category}-{role|scale}-{state?}` — `--color-action`, `--color-action-hover`, `--color-status-low`, `--space-4`, `--radius-lg`, `--border-default`. Tailwind utilities mirror semantics: `bg-action`, `text-status-low`, `border-default`.
 
-### Colors (canonical — teal/flat)
+### Colors (canonical — Naje Health)
 
 | Semantic token | Primitive | Use |
 |---|---|---|
-| `--color-bg-app` | neutral-50 `#F8FAFA` | App background |
-| `--color-bg-surface` | neutral-0 `#FFFFFF` | Cards/surfaces |
-| `--color-border` | neutral-200 `#E2E7E7` | Default 1px border |
+| `--color-bg-app` | `#F5F8FC` | App background |
+| `--color-bg-surface` | `#FFFFFF` | Cards/surfaces |
+| `--color-border` | `#E2E8F0` | Default 1px border |
 | `--color-border-strong` | neutral-300 `#CBD2D2` | Dividers |
-| `--color-text-primary` | neutral-900 `#171B1B` | Headings/body |
-| `--color-text-secondary` | neutral-600 `#4B5454` | Secondary |
-| `--color-text-muted` | neutral-500 `#6B7575` | T4 meta |
-| `--color-action` / `-hover` | teal-500 `#127C86` / teal-600 `#0E646D` | Primary action/links |
-| `--color-focus` | teal-500 | Focus ring |
+| `--color-text-primary` | `#1C2E4F` | Headings/body |
+| `--color-text-secondary` | `#475569` | Secondary |
+| `--color-text-muted` | `#64748B` | T4 meta |
+| `--color-action` / `-hover` | primary-600 `#2864B8` / primary-700 `#1E4F96` | Primary action/links |
+| `--color-focus` | primary-500 `#3A7BD5` | Focus ring |
 
 ### Status colors (locked)
 

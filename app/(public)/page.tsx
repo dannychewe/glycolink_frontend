@@ -1,27 +1,20 @@
 import type { Metadata } from "next";
-import { Container } from "@/components/ui/container";
+import { ApproachSection } from "@/components/public/ApproachSection";
 import { CTASection } from "@/components/public/CTASection";
 import { HeroSection } from "@/components/public/HeroSection";
-import { HowItWorksSection } from "@/components/public/HowItWorksSection";
-import { ProviderPreviewSection } from "@/components/public/ProviderPreviewSection";
-import { TrustSection } from "@/components/public/TrustSection";
 
 export const metadata: Metadata = {
   title: "Naje Health | Diabetes Continuity Care",
   description:
-    "Naje Health enrols you into a structured diabetes programme with personalised care plans, glucose monitoring, daily tasks, and a dedicated care team.",
+    "Structured diabetes care with personalised plans, glucose monitoring, and clinical follow-up from Naje Health.",
 };
 
 export default function HomePage() {
   return (
-    <div className="relative isolate">
-      <Container className="space-y-2">
-        <HeroSection />
-        <HowItWorksSection />
-        <TrustSection />
-        <ProviderPreviewSection />
-        <CTASection />
-      </Container>
+    <div>
+      <HeroSection />
+      <ApproachSection />
+      <CTASection />
     </div>
   );
 }

@@ -22,14 +22,12 @@ type Props = {
   providerId: string;
   bookingAvailable: boolean;
   bookingUnavailableReason?: string | null;
-  consultationFee?: string | null;
 };
 
 export function ProviderCareOptions({
   providerId,
   bookingAvailable,
   bookingUnavailableReason,
-  consultationFee,
 }: Props) {
   const router = useRouter();
   const { isAuthenticated, user } = useAuth();
@@ -117,11 +115,6 @@ export function ProviderCareOptions({
               Consultation unavailable
             </Button>
           )}
-          {consultationFee ? (
-            <span className="text-sm text-muted">
-              ZMW {consultationFee} per initial consultation
-            </span>
-          ) : null}
         </div>
         {!bookingAvailable && bookingUnavailableReason ? (
           <p className="mt-2 text-sm text-muted">{bookingUnavailableReason}</p>

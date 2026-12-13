@@ -5,6 +5,67 @@
 @layer base {
   :root {
     color-scheme: light;
+
+    /* Naje Health palette: shared source for Tailwind and custom CSS. */
+    --color-primary-50: #eff6ff;
+    --color-primary-100: #dbeafe;
+    --color-primary-200: #bfdbfe;
+    --color-primary-300: #93c5fd;
+    --color-primary-400: #60a5fa;
+    --color-primary-500: #3a7bd5;
+    --color-primary-600: #2864b8;
+    --color-primary-700: #1e4f96;
+    --color-primary-800: #1e3a6d;
+    --color-primary-900: #1c2e4f;
+    --color-primary-rgb: 58, 123, 213;
+    --color-primary-50-rgb: 239, 246, 255;
+    --color-primary-100-rgb: 219, 234, 254;
+    --color-primary-200-rgb: 191, 219, 254;
+    --color-primary-300-rgb: 147, 197, 253;
+    --color-primary-400-rgb: 96, 165, 250;
+    --color-primary-500-rgb: 58, 123, 213;
+    --color-primary-600-rgb: 40, 100, 184;
+    --color-primary-700-rgb: 30, 79, 150;
+    --color-primary-800-rgb: 30, 58, 109;
+    --color-primary-900-rgb: 28, 46, 79;
+    --color-secondary-rgb: 28, 46, 79;
+    --color-accent-rgb: 13, 148, 136;
+    --color-background-rgb: 245, 248, 252;
+    --color-surface-rgb: 255, 255, 255;
+    --color-ink-rgb: 28, 46, 79;
+    --color-text-primary-rgb: 28, 46, 79;
+    --color-text-secondary-rgb: 71, 85, 105;
+    --color-text-muted-rgb: 100, 116, 139;
+    --color-border-rgb: 226, 232, 240;
+    --color-success-rgb: 21, 128, 61;
+    --color-warning-rgb: 180, 83, 9;
+    --color-error-rgb: 185, 28, 28;
+    --color-info-rgb: 29, 78, 216;
+    --color-disabled-rgb: 203, 213, 225;
+    --color-secondary: #1c2e4f;
+    --color-accent: #0d9488;
+    --color-background: #f5f8fc;
+    --color-surface: #ffffff;
+    --color-surface-secondary: #f1f5f9;
+    --color-surface-selected: #eaf2fc;
+    --color-ink: #1c2e4f;
+    --color-text-primary: #1c2e4f;
+    --color-text-secondary: #475569;
+    --color-text-muted: #64748b;
+    --color-text-inverse: #ffffff;
+    --color-border: #e2e8f0;
+    --color-input-border: #94a3b8;
+    --color-disabled: #cbd5e1;
+    --color-success: #15803d;
+    --color-success-light: #f0fdf4;
+    --color-warning: #b45309;
+    --color-warning-light: #fffbeb;
+    --color-error: #b91c1c;
+    --color-error-light: #fef2f2;
+    --color-info: #1d4ed8;
+    --color-info-light: #eff6ff;
+    --color-wellness: #0f766e;
+    --color-wellness-light: #f0fdfa;
   }
 
   * {
@@ -42,25 +103,40 @@
 }
 
 @layer components {
+  .button-primary {
+    background-color: var(--color-primary-600);
+    color: var(--color-text-inverse);
+  }
+
+  .button-primary:hover {
+    background-color: var(--color-primary-700);
+  }
+
+  .button-inverse {
+    background-color: var(--color-surface);
+    color: var(--color-primary-900);
+  }
+
+  .button-inverse:hover {
+    background-color: var(--color-primary-50);
+  }
+
   .page-shell {
-    background-color: #f8fafa;
-    background-image:
-      radial-gradient(circle at 88% -8%, rgba(18, 124, 134, 0.07), transparent 42%),
-      radial-gradient(circle at -5% 4%, rgba(11, 79, 86, 0.05), transparent 34%);
+    background-color: var(--color-background);
   }
 
   /* Faint graph-paper texture — evokes clinical chart/CGM paper. */
   .clinical-grid {
     background-image:
-      linear-gradient(to right, rgba(18, 124, 134, 0.07) 1px, transparent 1px),
-      linear-gradient(to bottom, rgba(18, 124, 134, 0.07) 1px, transparent 1px);
+      linear-gradient(to right, rgba(var(--color-primary-rgb), 0.07) 1px, transparent 1px),
+      linear-gradient(to bottom, rgba(var(--color-primary-rgb), 0.07) 1px, transparent 1px);
     background-size: 26px 26px;
   }
 
   .clinical-grid-light {
     background-image:
-      linear-gradient(to right, rgba(255, 255, 255, 0.07) 1px, transparent 1px),
-      linear-gradient(to bottom, rgba(255, 255, 255, 0.07) 1px, transparent 1px);
+      linear-gradient(to right, rgba(var(--color-surface-rgb), 0.07) 1px, transparent 1px),
+      linear-gradient(to bottom, rgba(var(--color-surface-rgb), 0.07) 1px, transparent 1px);
     background-size: 32px 32px;
   }
 

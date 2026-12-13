@@ -31,15 +31,18 @@ export function Navbar() {
   }
 
   return (
-    <header className="sticky top-0 z-50 border-b border-border/60 bg-background/90 backdrop-blur">
-      <Container className="flex h-16 items-center justify-between gap-6">
+    <header
+      className="sticky top-0 z-50 border-0 shadow-none"
+      style={{ backgroundColor: "var(--color-surface)" }}
+    >
+      <Container className="flex h-[72px] items-center justify-between gap-6">
         {/* Logo */}
         <Link href="/" className="flex shrink-0 items-center gap-2">
-          <Logo variant="horizontal" className="h-7 w-auto" />
+          <Logo variant="horizontal" className="h-9 w-auto" />
         </Link>
 
         {/* Desktop nav links */}
-        <nav className="hidden items-center gap-0.5 md:flex">
+        <nav className="hidden items-center gap-8 md:flex">
           {navItems.map(({ href, label, exact }) => {
             const isActive = exact ? pathname === href : (pathname ?? "").startsWith(href);
             return (
@@ -47,10 +50,10 @@ export function Navbar() {
                 key={href}
                 href={href}
                 className={cn(
-                  "rounded-xl px-3 py-2 text-sm font-medium transition-colors",
+                  "py-2 text-sm font-medium transition-colors",
                   isActive
-                    ? "bg-primary/8 text-primary"
-                    : "text-muted hover:bg-surface hover:text-text",
+                    ? "text-primary-700"
+                    : "text-text-secondary hover:text-ink",
                 )}
               >
                 {label}
@@ -85,7 +88,7 @@ export function Navbar() {
         {/* Mobile menu toggle */}
         <button
           type="button"
-          className="inline-flex size-10 items-center justify-center rounded-xl border border-border bg-surface text-text md:hidden"
+          className="inline-flex size-10 items-center justify-center rounded-full border-0 bg-transparent text-ink transition-colors hover:bg-primary-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 md:hidden"
           onClick={toggleMenu}
           aria-label="Toggle navigation menu"
           aria-expanded={isOpen}
@@ -97,7 +100,7 @@ export function Navbar() {
       {/* Mobile menu */}
       <div
         className={cn(
-          "overflow-hidden border-t border-border bg-background transition-[max-height] duration-300 md:hidden",
+          "overflow-hidden border-t border-border bg-surface transition-[max-height] duration-300 md:hidden",
           isOpen ? "max-h-96" : "max-h-0",
         )}
       >

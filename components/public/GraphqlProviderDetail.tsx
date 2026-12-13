@@ -2,8 +2,7 @@
 
 import { FormEvent, useEffect, useMemo, useState } from "react";
 import { useMutation, useQuery } from "@apollo/client";
-import Image from "next/image";
-import { BadgeCheck, Globe2, MapPin, Star, X } from "lucide-react";
+import { BadgeCheck, Globe2, Star, UserRound, X } from "lucide-react";
 import { useAuth, getGraphQLErrorCode, getGraphQLErrorMessage } from "@/features/auth/auth-context";
 import {
   MY_APPOINTMENTS_FOR_REVIEWS_QUERY,
@@ -11,10 +10,9 @@ import {
   PROVIDER_REVIEWS_QUERY,
   SUBMIT_PROVIDER_REVIEW_MUTATION,
 } from "@/lib/providers/directory-graphql";
-import { getProviderFallbackImage } from "@/lib/providers/provider-images";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader } from "@/components/ui/card";
+import { Card } from "@/components/ui/card";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { ProviderCareOptions } from "@/components/patient/providers/ProviderCareOptions";
@@ -38,11 +36,6 @@ type ProviderDetailData = {
     consultationFeeInitial: string | null;
     consultationFeeFollowup: string | null;
     bio: string | null;
-    organization: {
-      id: string;
-      name: string;
-      type: string;
-    } | null;
   } | null;
 };
 
@@ -254,8 +247,8 @@ export function GraphqlProviderDetail({ providerId }: GraphqlProviderDetailProps
   return (
     <div className="space-y-10">
       {/* Profile header */}
-      <div className="grid gap-5 rounded-[2rem] border border-border bg-surface p-5 shadow-soft md:grid-cols-[200px_minmax(0,1fr)] md:items-start md:p-8">
-        <div className="relative aspect-[3/4] overflow-hidden rounded-[1.5rem] bg-gradient-to-br from-primary/10 via-white to-primary/5">
+      <div className="grid grid-cols-1 gap-5 rounded-[2rem] border border-border bg-surface p-5 shadow-soft md:grid-cols-[200px_minmax(0,1fr)] md:items-start md:p-8">
+        <div className="relative aspect-[3/4] overflow-hidden rounded-[1.5rem] bg-primary-100">
           {(provider.profilePictureUrl ?? provider.avatarUrl) ? (
             <img
               src={provider.profilePictureUrl ?? provider.avatarUrl!}
@@ -263,13 +256,9 @@ export function GraphqlProviderDetail({ providerId }: GraphqlProviderDetailProps
               className="size-full object-cover"
             />
           ) : (
-            <Image
-              src={getProviderFallbackImage(provider.id)}
-              alt={`${provider.displayName} profile photo`}
-              fill
-              sizes="(max-width: 768px) 100vw, 200px"
-              className="object-cover"
-            />
+            <div className="grid size-full place-items-center" aria-hidden="true">
+              <UserRound className="size-20 text-primary-700" strokeWidth={1.2} />
+            </div>
           )}
         </div>
 
@@ -303,14 +292,27 @@ export function GraphqlProviderDetail({ providerId }: GraphqlProviderDetailProps
             </div>
           ) : null}
 
-          {/* Meta info */}
-          <div className="space-y-2 text-sm text-muted">
-            {provider.organization ? (
-              <div className="flex items-center gap-2">
-                <MapPin className="size-4 shrink-0 text-muted" />
-                <span>{provider.organization.name}</span>
+          <div className="grid max-w-lg grid-cols-1 gap-3 sm:grid-cols-2">
+            <div className="rounded-xl bg-primary-50 px-4 py-3">
+              <p className="text-xs font-medium text-text-secondary">Initial consultation</p>
+              <p className="mt-1 text-lg font-semibold text-ink">
+                {provider.consultationFeeInitial != null
+                  ? `ZMW ${provider.consultationFeeInitial}`
+                  : "Price on request"}
+              </p>
+            </div>
+            {provider.consultationFeeFollowup != null ? (
+              <div className="rounded-xl bg-primary-50 px-4 py-3">
+                <p className="text-xs font-medium text-text-secondary">Follow-up consultation</p>
+                <p className="mt-1 text-lg font-semibold text-ink">
+                  ZMW {provider.consultationFeeFollowup}
+                </p>
               </div>
             ) : null}
+          </div>
+
+          {/* Meta info */}
+          <div className="space-y-2 text-sm text-muted">
             {provider.languages.length > 0 ? (
               <div className="flex items-center gap-2">
                 <Globe2 className="size-4 shrink-0 text-muted" />
@@ -319,7 +321,7 @@ export function GraphqlProviderDetail({ providerId }: GraphqlProviderDetailProps
             ) : null}
           </div>
 
-          {/* Verified badge — only show if eligible */}
+          {/* Verified badge, only show if eligible */}
           {provider.eligible ? (
             <div className="flex items-center gap-1.5 text-sm font-medium text-success">
               <BadgeCheck className="size-4" />
@@ -332,7 +334,7 @@ export function GraphqlProviderDetail({ providerId }: GraphqlProviderDetailProps
       </div>
 
       {/* Body */}
-      <div className="grid gap-8 lg:grid-cols-[minmax(0,1.2fr)_minmax(280px,0.8fr)]">
+      <div className="grid grid-cols-1 gap-8 lg:grid-cols-[minmax(0,1.2fr)_minmax(280px,0.8fr)]">
         <div className="space-y-10">
           {/* About */}
           {provider.bio ? (
@@ -461,40 +463,12 @@ export function GraphqlProviderDetail({ providerId }: GraphqlProviderDetailProps
 
         {/* Sidebar */}
         <div className="space-y-4">
-          <Card>
-            <CardHeader className="pb-2">
-              <h2 className="text-base font-semibold text-text">Consultation details</h2>
-            </CardHeader>
-            <CardContent className="space-y-5">
-              <div>
-                <p className="text-xs text-muted">Clinical access fee</p>
-                <p className="text-2xl font-semibold text-text">
-                  {provider.consultationFeeInitial != null
-                    ? `ZMW ${provider.consultationFeeInitial}`
-                    : "On request"}
-                </p>
-              </div>
-              {provider.consultationFeeFollowup != null ? (
-                <div>
-                  <p className="text-xs text-muted">Follow-up fee</p>
-                  <p className="text-sm font-medium text-text">
-                    ZMW {provider.consultationFeeFollowup}
-                  </p>
-                </div>
-              ) : null}
-              {provider.languages.length > 0 ? (
-                <div>
-                  <p className="text-xs text-muted">Languages spoken</p>
-                  <p className="text-sm font-medium text-text">
-                    {provider.languages.join(", ")}
-                  </p>
-                </div>
-              ) : null}
-            </CardContent>
-          </Card>
-
           {/* CTAs */}
-          <ProviderCareOptions providerId={provider.id} bookingAvailable={provider.bookingAvailable} bookingUnavailableReason={provider.bookingUnavailableReason} consultationFee={provider.consultationFeeInitial} />
+          <ProviderCareOptions
+            providerId={provider.id}
+            bookingAvailable={provider.bookingAvailable}
+            bookingUnavailableReason={provider.bookingUnavailableReason}
+          />
         </div>
       </div>
 

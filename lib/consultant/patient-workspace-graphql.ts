@@ -94,6 +94,11 @@ export const CONSULTANT_PATIENT_WORKSPACE_QUERY = gql`
         cancelledAt
         completedAt
         rescheduledFromAppointmentId
+        followUpStatus
+        followUpRequestedAt
+        followUpDecidedAt
+        followUpMessage
+        followUpResponseMessage
       }
       encounters {
         id
@@ -397,6 +402,11 @@ export type WorkspaceAppointment = {
   cancelledAt: string | null;
   completedAt: string | null;
   rescheduledFromAppointmentId: string | null;
+  followUpStatus?: string | null;
+  followUpRequestedAt?: string | null;
+  followUpDecidedAt?: string | null;
+  followUpMessage?: string | null;
+  followUpResponseMessage?: string | null;
 };
 
 export type WorkspaceSoapVersion = {

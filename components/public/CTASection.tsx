@@ -1,63 +1,83 @@
+import Link from "next/link";
+import { Activity, ArrowRight, ClipboardCheck, Stethoscope } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Container } from "@/components/ui/container";
 
-const stats = [
-  { value: "Personalised", label: "Care plans" },
-  { value: "Daily", label: "Task guidance" },
-  { value: "Live", label: "Monitoring alerts" },
+const journey = [
+  { icon: ClipboardCheck, label: "Your health history", note: "A clearer starting point" },
+  { icon: Activity, label: "Your day-to-day care", note: "Readings and a plan in view" },
+  { icon: Stethoscope, label: "Naje Health follow-up", note: "Clinicians alongside you" },
 ];
 
 export function CTASection() {
   return (
-    <section className="py-12 sm:py-16 lg:py-20">
-      <Container>
-        <div className="relative overflow-hidden rounded-3xl bg-ink px-6 py-12 text-center text-white shadow-subtle sm:px-10 sm:py-16">
-          {/* Clinical grid texture + measured hairline + registration marks */}
-          <div className="clinical-grid-light grid-fade pointer-events-none absolute inset-0 opacity-60" />
-          <div className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-white/30 to-transparent" />
-          <span className="pointer-events-none absolute left-5 top-5 size-4 border-l border-t border-white/25" />
-          <span className="pointer-events-none absolute bottom-5 right-5 size-4 border-b border-r border-white/25" />
-
-          <div className="relative mx-auto max-w-2xl space-y-4">
-            <p className="font-mono text-[0.7rem] uppercase tracking-[0.22em] text-white/55">
-              Your diabetes care programme
-            </p>
-            <h2 className="text-3xl font-medium tracking-tight text-white sm:text-4xl">
-              Know exactly what to do for your diabetes, every day
-            </h2>
-            <p className="text-base leading-7 text-white/70 sm:text-lg">
-              Naje Health brings together your care plan, monitoring schedule, alerts,
-              reminders, and your dedicated care team into one programme built around you.
-            </p>
-          </div>
-
-          <div className="relative mt-8 flex flex-col justify-center gap-3 sm:flex-row">
+    <section
+      className="relative overflow-hidden py-16 sm:py-20 lg:py-24"
+      style={{ backgroundColor: "var(--color-primary-900)" }}
+    >
+      <div className="pointer-events-none absolute -right-40 -top-48 size-[34rem] rounded-full bg-primary-500/20 blur-3xl" />
+      <Container className="relative grid grid-cols-1 items-center gap-12 lg:grid-cols-[1.05fr_0.75fr] lg:gap-20">
+        <div className="max-w-2xl">
+            <p
+              className="text-xs font-semibold uppercase tracking-[0.2em]"
+              style={{ color: "var(--color-primary-200)" }}
+            >
+            Care that continues between visits
+          </p>
+          <h2 className="mt-5 font-display text-4xl font-medium leading-[1.1] tracking-tight text-white sm:text-5xl lg:text-6xl">
+            Your next step, with Naje Health.
+          </h2>
+          <p className="mt-5 max-w-xl text-base leading-7 text-white/75 sm:text-lg sm:leading-8">
+            Bring your readings, care plan, and clinical follow-up together with the Naje Health
+            team.
+          </p>
+          <div className="mt-8 flex flex-col gap-4 sm:flex-row sm:items-center">
             <Button
               href="/register"
+              variant="inverse"
               size="lg"
-              className="bg-white text-primary hover:bg-blue-50"
+              className="px-6"
             >
-              Join a Programme
+              Get started <ArrowRight className="size-4" />
             </Button>
-            <Button
+            <Link
               href="/how-it-works"
-              size="lg"
-              className="border border-white/25 bg-white/10 text-white hover:bg-white/20"
+              className="inline-flex h-12 items-center justify-center rounded-lg px-4 text-sm font-semibold text-white/90 transition-colors hover:bg-white/10 hover:text-white"
             >
-              Learn more
-            </Button>
+              See how care works
+            </Link>
+          </div>
+        </div>
+
+        <div className="relative rounded-[1.75rem] bg-white p-6 shadow-2xl shadow-black/15 sm:p-8">
+          <div className="mb-7 flex items-center justify-between gap-4">
+            <div>
+              <p className="text-xs font-semibold uppercase tracking-[0.16em] text-primary-700">
+                Naje Health
+              </p>
+              <h3 className="mt-2 text-lg font-semibold text-ink">A connected care journey</h3>
+            </div>
+            <span className="grid size-11 place-items-center rounded-full bg-primary-50 text-primary-700">
+              <Activity className="size-5" />
+            </span>
           </div>
 
-          <div className="relative mt-10 flex flex-col items-center justify-center gap-6 border-t border-white/15 pt-8 sm:flex-row sm:gap-12">
-            {stats.map(({ value, label }) => (
-              <div key={label}>
-                <p className="font-mono text-2xl font-medium tabular-nums text-white">{value}</p>
-                <p className="mt-1 font-mono text-[0.7rem] uppercase tracking-[0.18em] text-white/55">
-                  {label}
-                </p>
-              </div>
+          <ol className="space-y-0">
+            {journey.map(({ icon: Icon, label, note }, index) => (
+              <li key={label} className="relative flex gap-4 pb-6 last:pb-0">
+                {index < journey.length - 1 && (
+                  <span className="absolute left-5 top-11 h-[calc(100%-1.5rem)] w-px bg-primary-100" />
+                )}
+                <span className="relative z-10 grid size-10 shrink-0 place-items-center rounded-full bg-primary-50 text-primary-700">
+                  <Icon className="size-[18px]" strokeWidth={1.8} />
+                </span>
+                <span className="pt-0.5">
+                  <span className="block text-sm font-semibold text-ink">{label}</span>
+                  <span className="mt-1 block text-sm text-text-secondary">{note}</span>
+                </span>
+              </li>
             ))}
-          </div>
+          </ol>
         </div>
       </Container>
     </section>

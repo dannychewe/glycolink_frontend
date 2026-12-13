@@ -25,7 +25,7 @@ export default function PrivacyPage() {
             number, and account credentials.
           </li>
           <li>
-            Health and care information you or your care team enter: date of
+            Health and care information you or the Naje Health team enter: date of
             birth, diabetes type and diagnosis history, allergies, medicines,
             notes, glucose readings and trends, labs, prescriptions, care plans,
             questionnaires, alerts, and clinical records.

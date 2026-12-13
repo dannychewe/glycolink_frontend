@@ -1,0 +1,12 @@
+[
+  {
+    "relation": ["delegate_permission/common.handle_all_urls"],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "com.najehealth.app",
+      "sha256_cert_fingerprints": [
+        "3F:AB:B7:24:03:2F:3D:7F:76:A0:E3:BA:2D:DC:9C:95:6B:2C:0A:A7:B5:7A:FF:48:DA:07:AA:18:89:87:4D:95"
+      ]
+    }
+  }
+]

@@ -21,7 +21,7 @@ export default function MedicalDisclaimerPage() {
       <LegalSection title="Consult a healthcare professional">
         <p>
           Naje Health provides tools for care coordination and sharing
-          information with your care team. Content, readings, reminders, and
+          information with the Naje Health team. Content, readings, reminders, and
           summaries are not a substitute for professional medical advice,
           diagnosis, or treatment. Always consult a qualified healthcare
           professional about medical questions and before changing medicines,

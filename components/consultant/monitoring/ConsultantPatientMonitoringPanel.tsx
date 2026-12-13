@@ -40,13 +40,13 @@ import { Select } from "@/components/ui/select";
 import { WorkspaceTabs } from "@/components/ui/workspace-tabs";
 
 const CHART_COLORS = {
-  primary: "#127C86",
-  primaryFill: "rgba(18, 124, 134, 0.12)",
-  danger: "#EF4444",
-  warning: "#F59E0B",
-  border: "#E2E7E7",
-  muted: "#6B7575",
-  surface: "#ffffff",
+  primary: "var(--color-primary-500)",
+  primaryFill: "rgba(var(--color-primary-rgb), 0.12)",
+  danger: "var(--color-error)",
+  warning: "var(--color-warning)",
+  border: "var(--color-border)",
+  muted: "var(--color-text-muted)",
+  surface: "var(--color-surface)",
 } as const;
 
 function formatDateTime(value: string | null | undefined) {

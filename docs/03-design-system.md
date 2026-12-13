@@ -58,48 +58,25 @@ Rules: patient body floor 16px; consultant tables may use 14px, never below 13px
 
 ## 4. Color System
 
-Calm, clinical, trustworthy. **Saturation = meaning.** Neutrals carry ~90% of the UI; semantic color appears only for status and primary action. All target **≥4.5:1 contrast** for text use.
+Calm, clinical, trustworthy. Neutrals carry most of the UI; semantic color appears for status and primary action. Target **≥4.5:1 contrast** for text use. These values are implemented as CSS custom properties in `app/globals.css` and consumed through Tailwind tokens in `tailwind.config.ts`; components should use tokens rather than literal color values.
 
-**Primary — "GlycoLink Teal-Blue"**
+**Naje Health brand palette**
 
-| Step | Hex | Use |
+| Token | Hex | Use |
 |---|---|---|
-| 50 | `#ECFAFB` | Tinted backgrounds, selected rows |
-| 100 | `#CFF0F2` | Hover surfaces |
-| 200 | `#A2E1E6` | Borders on tinted surfaces |
-| 300 | `#5FC7CE` | Disabled/secondary accents |
-| 400 | `#2EAAB3` | — |
-| 500 | `#127C86` | Default actions / links |
-| 600 | `#0E646D` | Hover/active button |
-| 700 | `#0B4F56` | Pressed, headings on tint |
-| 800 | `#083C41` | — |
-| 900 | `#052A2E` | Text on light tints |
+| Primary 50–900 | `#EFF6FF`, `#DBEAFE`, `#BFDBFE`, `#93C5FD`, `#60A5FA`, `#3A7BD5`, `#2864B8`, `#1E4F96`, `#1E3A6D`, `#1C2E4F` | Brand, states, selected surfaces |
+| Secondary / navy | `#1C2E4F` | Headings and primary text |
+| Accent / care teal | `#0D9488` | Wellness and supporting accents |
+| Background | `#F5F8FC` | Main application background |
+| Surface | `#FFFFFF` | Cards, forms, sheets |
+| Surface secondary | `#F1F5F9` | Secondary surfaces |
+| Surface selected | `#EAF2FC` | Selected items and icon backgrounds |
+| Text secondary / muted | `#475569` / `#64748B` | Supporting copy / metadata |
+| Border / input / disabled | `#E2E8F0` / `#94A3B8` / `#CBD5E1` | Separators and controls |
 
-**Semantic palettes** (50 surface / 500 base / 700 text-on-light)
+Primary actions use `primary-600` (`#2864B8`) with white text for stronger contrast. Semantic status tokens remain distinct from brand colors: success `#15803D`, warning `#B45309`, error `#B91C1C`, information `#1D4ED8`, and wellness `#0F766E`, each with its corresponding light surface token. Reading classifications must use clinician-approved thresholds, not frontend assumptions.
 
-| Role | 50 | 500 | 700 | Meaning |
-|---|---|---|---|---|
-| **Success / In Range** | `#ECFDF3` | `#15A34A` | `#15803D` | Good, in-range, completed, verified |
-| **Warning / High** | `#FFFBEB` | `#F59E0B` | `#B45309` | Elevated, attention, pending-with-risk |
-| **Error / Critical / Low** | `#FEF2F2` | `#EF4444` | `#B91C1C` | Danger, critical, hypo, failed |
-| **Info** | `#EFF6FF` | `#3B82F6` | `#1D4ED8` | Neutral information, scheduled, system |
-
-**Neutral**
-
-| Step | Hex | Use |
-|---|---|---|
-| 0 | `#FFFFFF` | Card / surface |
-| 50 | `#F8FAFA` | App background |
-| 100 | `#EFF2F2` | Subtle fill, table stripe |
-| 200 | `#E2E7E7` | **Default border** |
-| 300 | `#CBD2D2` | Strong border, dividers |
-| 400 | `#9AA4A4` | Disabled text, placeholders |
-| 500 | `#6B7575` | T4 meta text |
-| 600 | `#4B5454` | Secondary body |
-| 700 | `#343B3B` | Body text |
-| 900 | `#171B1B` | Headings / primary text |
-
-Rules: color never the only signal (status = color + icon + text) · one accent per view · no gradients, no shadows (separate via `neutral-200` borders + spacing) · glucose High = amber, Low = red, In-range = green · pure red reserved for error/critical/hypo.
+Rules: color never the only signal (status = color + icon + text) · one accent per view · status colors retain their clinical meaning · no gradients or shadows for content surfaces.
 
 ---
 

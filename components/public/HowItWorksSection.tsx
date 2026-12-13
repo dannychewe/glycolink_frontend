@@ -1,64 +1,69 @@
-import { CalendarCheck2, ClipboardPlus, HeartPulse, UserRoundPlus } from "lucide-react";
+import Link from "next/link";
+import { ArrowRight, CalendarCheck2, ClipboardPlus, HeartPulse, UserRoundPlus } from "lucide-react";
 import { Container } from "@/components/ui/container";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { SectionLabel } from "@/components/public/SectionLabel";
 
 const steps = [
   {
     icon: UserRoundPlus,
-    title: "Register and get enrolled",
-    description: "Create your Naje Health account, complete a diabetes baseline, and get enrolled into a programme by our care team.",
+    title: "Start with your health history",
+    description: "Share your diabetes history, treatment, and monitoring needs.",
   },
   {
     icon: CalendarCheck2,
-    title: "Receive your care plan",
-    description: "Your care team builds a personalised plan with goals, follow-ups, lab reviews, medication checks, and monitoring.",
+    title: "Build a plan with the Naje Health team",
+    description: "The Naje Health team sets goals, monitoring, and follow-up around your needs.",
   },
   {
     icon: ClipboardPlus,
-    title: "Follow your daily tasks",
-    description: "Log glucose readings, attend appointments, complete labs, and stay on track with reminders from your care team.",
+    title: "Keep track between visits",
+    description: "Log readings and see the guidance and tasks in your plan.",
   },
   {
     icon: HeartPulse,
-    title: "Stay connected to your team",
-    description: "Your doctors, nurses, and coordinators at Naje Health review your progress, respond to alerts, and adjust your plan.",
+    title: "Review progress together",
+    description: "Naje Health clinicians can review your progress and follow up when needed.",
   },
 ];
 
 export function HowItWorksSection() {
   return (
-    <section className="py-10 sm:py-14 lg:py-16">
-      <Container className="space-y-8">
+    <section className="bg-background py-16 sm:py-20 lg:py-24">
+      <Container className="space-y-10 sm:space-y-12">
         <div className="max-w-2xl space-y-4">
-          <SectionLabel index="01">How it works</SectionLabel>
-          <h2 className="text-3xl sm:text-4xl">Your diabetes care journey with Naje Health</h2>
-          <p>
-            From enrolment to daily follow-up, Naje Health gives you a clear plan,
-            a monitoring rhythm, and a care team that stays connected to your progress.
+          <SectionLabel index="03">How care works</SectionLabel>
+          <h2 className="font-display text-3xl font-medium leading-tight text-ink sm:text-4xl">
+            A clear path, with the Naje Health team alongside you.
+          </h2>
+          <p className="text-text-secondary">
+            Diabetes care can feel difficult to manage between appointments. Naje Health connects
+            your history, care plan, readings, and follow-up in one ongoing process.
           </p>
         </div>
 
-        <div className="relative grid gap-4 lg:grid-cols-4">
-          <div className="absolute inset-x-[calc(12.5%+1.5rem)] top-[2.75rem] hidden h-px bg-gradient-to-r from-border/30 via-border/70 to-border/30 lg:block" />
-
+        <ol className="grid grid-cols-1 gap-8 sm:grid-cols-2 lg:grid-cols-4 lg:gap-6">
           {steps.map(({ icon: Icon, title, description }, index) => (
-            <Card key={title} className="relative h-full border-border/80 bg-white/85">
-              <CardHeader className="space-y-4 pb-3">
-                <div className="relative flex size-11 items-center justify-center rounded-2xl bg-primary/10 text-primary">
-                  <Icon className="size-5" />
-                  <span className="absolute -right-1.5 -top-1.5 flex size-5 items-center justify-center rounded-full bg-primary font-mono text-[10px] font-semibold tabular-nums text-white shadow-soft">
-                    {index + 1}
-                  </span>
-                </div>
-                <CardTitle className="text-xl">{title}</CardTitle>
-              </CardHeader>
-              <CardContent>
-                <p className="text-muted">{description}</p>
-              </CardContent>
-            </Card>
+            <li key={title} className="flex gap-4">
+              <div className="grid size-11 shrink-0 place-items-center rounded-full bg-primary-50 text-primary-700">
+                <Icon className="size-5" strokeWidth={1.7} />
+              </div>
+              <div className="pt-0.5">
+                <p className="mb-2 text-xs font-semibold uppercase tracking-[0.14em] text-primary-700">
+                  Step 0{index + 1}
+                </p>
+                <h3 className="font-semibold text-ink">{title}</h3>
+                <p className="mt-2 text-sm leading-6 text-text-secondary">{description}</p>
+              </div>
+            </li>
           ))}
-        </div>
+        </ol>
+        <Link
+          href="/how-it-works"
+          className="group inline-flex items-center gap-2 text-sm font-semibold text-primary-800 transition-colors hover:text-primary-600"
+        >
+          See how care works
+          <ArrowRight className="size-4 transition-transform group-hover:translate-x-1" />
+        </Link>
       </Container>
     </section>
   );

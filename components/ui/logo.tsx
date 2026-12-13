@@ -2,18 +2,13 @@ import { cn } from "@/lib/utils/cn";
 
 type LogoProps = Readonly<{
   className?: string;
-  /**
-   * "stacked" (default) is the two-line mark (public/img/logo.svg, viewBox ~2:1) —
-   * used in the narrow dashboard sidebars.
-   * "horizontal" is the single-line wordmark (public/img/logo_alt.svg, viewBox ~6:1) —
-   * used on the public site where there's room to run wide.
-   */
+  /** Kept for existing layouts; both variants use the official wordmark asset. */
   variant?: "stacked" | "horizontal";
 }>;
 
 const SRC: Record<NonNullable<LogoProps["variant"]>, string> = {
-  stacked: "/img/logo.svg",
-  horizontal: "/img/logo_alt.svg",
+  stacked: "/img/wordmark.svg",
+  horizontal: "/img/wordmark.svg",
 };
 
 /**

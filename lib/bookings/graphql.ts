@@ -207,6 +207,20 @@ export const CANCEL_APPOINTMENT_MUTATION = gql`
   }
 `;
 
+export const RESPOND_APPOINTMENT_FOLLOW_UP_MUTATION = gql`
+  mutation RespondToAppointmentFollowUp($appointmentId: UUID!, $accept: Boolean!, $responseMessage: String) {
+    respondToAppointmentFollowUp(appointmentId: $appointmentId, accept: $accept, responseMessage: $responseMessage) {
+      appointment {
+        id
+        followUpStatus
+        followUpRequestedAt
+        followUpDecidedAt
+        followUpResponseMessage
+      }
+    }
+  }
+`;
+
 export const TODAYS_APPOINTMENTS_QUERY = gql`
   query TodaysAppointments($date: Date) {
     todaysAppointments(date: $date) {
