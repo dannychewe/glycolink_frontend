@@ -89,16 +89,16 @@
 
   h1,
   h2 {
-    @apply text-balance font-semibold tracking-tight text-ink;
+    @apply text-balance font-semibold tracking-tight;
   }
 
   h3,
   h4 {
-    @apply text-balance font-semibold tracking-tight text-ink;
+    @apply text-balance font-semibold tracking-tight;
   }
 
   p {
-    @apply text-pretty text-base leading-7 text-muted;
+    @apply text-pretty text-base leading-7;
   }
 }
 
@@ -123,6 +123,16 @@
 
   .page-shell {
     background-color: var(--color-background);
+  }
+
+  /* Keep consultant layouts from letting long labels expand flex/grid tracks. */
+  .consultant-workspace {
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+
+  .consultant-workspace :where(.grid > *, .flex > *) {
+    min-width: 0;
   }
 
   /* Faint graph-paper texture — evokes clinical chart/CGM paper. */

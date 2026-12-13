@@ -258,15 +258,15 @@ function TodaySchedulePanel() {
             <Link
               key={item.appointment.id}
               href={`/consultant/appointments/${item.appointment.id}/video`}
-              className="flex items-center gap-3 px-5 py-3.5 transition-colors hover:bg-background"
+              className="flex min-w-0 items-center gap-3 px-5 py-3.5 transition-colors hover:bg-background"
             >
               <span className={cn("h-9 w-1 shrink-0 rounded-full", appointmentStatusAccent(item.appointment.status))} />
               <div className="min-w-0 flex-1">
-                <p className="truncate text-sm font-semibold text-text">
+                <p className="break-words text-sm font-semibold leading-snug text-text">
                   {item.patientName ?? "Patient"}
                 </p>
-                <div className="mt-0.5 flex items-center gap-2 text-xs text-muted">
-                  <Icons.time className="size-3" />
+                <div className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted">
+                  <Icons.time className="size-3 shrink-0" />
                   {formatTime(item.appointment.startsAt)}
                   {item.appointment.consultationType ? (
                     <span className="capitalize text-muted">
@@ -275,7 +275,7 @@ function TodaySchedulePanel() {
                   ) : null}
                 </div>
               </div>
-              <Badge variant={appointmentStatusVariant(item.appointment.status)}>
+              <Badge variant={appointmentStatusVariant(item.appointment.status)} className="shrink-0">
                 {formatAppointmentStatus(item.appointment.status)}
               </Badge>
             </Link>

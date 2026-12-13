@@ -128,7 +128,7 @@ export function ProgrammeReportingDashboard() {
   }
 
   return (
-    <div className="space-y-6">
+    <div className="min-w-0 space-y-6 [overflow-wrap:anywhere]">
       <Panel>
         <PanelHeader>
           <PanelTitle icon={BarChart3}>Report Filters</PanelTitle>

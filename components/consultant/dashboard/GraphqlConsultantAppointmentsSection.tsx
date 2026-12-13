@@ -104,15 +104,15 @@ export function GraphqlConsultantAppointmentsSection() {
           {todaysAppointments.map((item) => (
             <div
               key={item.appointment.id}
-              className="flex items-center gap-3 px-5 py-3.5 transition-colors hover:bg-background"
+              className="flex min-w-0 items-center gap-3 px-5 py-3.5 transition-colors hover:bg-background"
             >
               <span className={cn("h-9 w-1 shrink-0 rounded-full", statusAccent(item.appointment.status))} />
               <div className="min-w-0 flex-1">
-                <p className="truncate text-sm font-semibold text-text">
+                <p className="break-words text-sm font-semibold leading-snug text-text">
                   {item.patientName ?? "Patient"}
                 </p>
-                <div className="mt-0.5 flex items-center gap-2 text-xs text-muted">
-                  <Icons.time className="size-3" />
+                <div className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted">
+                  <Icons.time className="size-3 shrink-0" />
                   {formatTime(item.appointment.startsAt)}
                   {item.appointment.consultationType ? (
                     <span className="capitalize text-muted">
@@ -121,7 +121,7 @@ export function GraphqlConsultantAppointmentsSection() {
                   ) : null}
                 </div>
               </div>
-              <Badge variant={getStatusVariant(item.appointment.status)}>
+              <Badge variant={getStatusVariant(item.appointment.status)} className="shrink-0">
                 {formatStatus(item.appointment.status)}
               </Badge>
               <Button href="/consultant/appointments" variant="secondary" size="sm">

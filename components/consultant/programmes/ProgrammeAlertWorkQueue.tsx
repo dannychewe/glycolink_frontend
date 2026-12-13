@@ -502,8 +502,8 @@ export function ProgrammeAlertWorkQueue({ alertId }: { alertId?: string }) {
   }
 
   return (
-    <div className="grid gap-6 xl:grid-cols-[0.95fr_1.25fr]">
-      <Panel>
+    <div className="grid min-w-0 gap-6 [overflow-wrap:anywhere] xl:grid-cols-[minmax(0,0.95fr)_minmax(0,1.25fr)]">
+      <Panel className="min-w-0">
         <PanelHeader>
           <PanelTitle icon={AlertTriangle} count={queue?.summary.openCount ?? alerts.length} countTone="danger">
             Clinical Work Queue
@@ -546,7 +546,7 @@ export function ProgrammeAlertWorkQueue({ alertId }: { alertId?: string }) {
       {selectedAlert ? (
         <AlertDetail alert={selectedAlert} onChanged={() => void queueQuery.refetch()} />
       ) : (
-        <Panel>
+        <Panel className="min-w-0">
           <PanelEmpty>Select an alert to review the clinical lifecycle.</PanelEmpty>
         </Panel>
       )}

@@ -52,17 +52,17 @@ export function MessagesSection() {
             <a
               key={client.patientId}
               href={`/consultant/patients/${client.patientId}`}
-              className="flex items-center justify-between gap-3 px-5 py-3.5 transition-colors hover:bg-background"
+              className="flex min-w-0 items-center justify-between gap-3 px-5 py-3.5 transition-colors hover:bg-background"
             >
               <div className="min-w-0 flex-1">
-                <p className="truncate text-sm font-semibold text-text">
+                <p className="break-words text-sm font-semibold leading-snug text-text">
                   {client.patientName ?? client.email ?? `Patient ${client.patientId.slice(0, 8)}…`}
                 </p>
                 {client.email && client.patientName ? (
-                  <p className="truncate text-xs text-muted">{client.email}</p>
+                  <p className="break-all text-xs text-muted">{client.email}</p>
                 ) : null}
               </div>
-              <Badge variant="primary">{client.unreadMessageCount}</Badge>
+              <Badge variant="primary" className="shrink-0">{client.unreadMessageCount}</Badge>
             </a>
           ))}
         </PanelList>

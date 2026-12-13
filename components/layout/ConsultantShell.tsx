@@ -24,10 +24,10 @@ export function ConsultantShell({ children }: ConsultantShellProps) {
         <ConsultantSidebar />
       </div>
 
-      <div className="md:pl-60">
+      <div className="min-w-0 md:pl-60">
         <ConsultantHeader onMenuClick={() => setIsDrawerOpen(true)} />
 
-        <main className="min-h-[calc(100dvh-4rem)] px-4 py-5 sm:px-6 md:px-8 md:py-8">
+        <main className="consultant-workspace min-h-[calc(100dvh-4rem)] min-w-0 px-4 py-5 sm:px-6 md:px-8 md:py-8">
           {children}
         </main>
       </div>

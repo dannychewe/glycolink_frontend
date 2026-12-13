@@ -161,7 +161,7 @@ export function ConsultantDashboard() {
   }
 
   return (
-    <div className="space-y-5">
+    <div className="min-w-0 space-y-5 [overflow-wrap:anywhere]">
       {overviewQuery.error ||
       programmesQuery.error ||
       appointmentsQuery.error ? (
@@ -206,8 +206,8 @@ export function ConsultantDashboard() {
         />
       </section>
 
-      <section className="grid items-start gap-5 xl:grid-cols-2">
-        <Panel>
+      <section className="grid min-w-0 items-start gap-5 xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
+        <Panel className="min-w-0">
           <PanelHeader>
             <PanelTitle
               icon={CalendarDays}
@@ -257,20 +257,20 @@ export function ConsultantDashboard() {
                 <Link
                   key={appointment.id}
                   href={`/consultant/consultations/${appointment.id}`}
-                  className="flex items-center gap-3 px-5 py-3.5 transition hover:bg-background"
+                  className="flex min-w-0 items-center gap-3 px-5 py-3.5 transition hover:bg-background"
                 >
                   <span className="w-12 shrink-0 text-sm font-semibold tabular-nums text-text">
                     {formatTime(appointment.startsAt)}
                   </span>
                   <span className="min-w-0 flex-1">
-                    <span className="block truncate text-sm font-semibold text-text">
+                    <span className="block break-words text-sm font-semibold leading-snug text-text">
                       {patientName || "Patient"}
                     </span>
-                    <span className="block truncate text-xs text-muted">
+                    <span className="block break-words text-xs leading-snug text-muted">
                       {label(appointment.consultationType)}
                     </span>
                   </span>
-                  <Badge variant={statusTone(appointment.status)}>
+                  <Badge variant={statusTone(appointment.status)} className="shrink-0">
                     {label(appointment.status)}
                   </Badge>
                 </Link>
@@ -284,7 +284,7 @@ export function ConsultantDashboard() {
           ) : null}
         </Panel>
 
-        <Panel>
+        <Panel className="min-w-0">
           <PanelHeader className="flex-wrap">
             <PanelTitle
               icon={CircleAlert}
@@ -373,7 +373,7 @@ export function ConsultantDashboard() {
                 <Link
                   key={patient.enrolmentId}
                   href={`/consultant/patients/${patient.patientId}`}
-                  className="flex items-start gap-3 px-5 py-3.5 transition hover:bg-background"
+                  className="flex min-w-0 items-start gap-3 px-5 py-3.5 transition hover:bg-background"
                 >
                   <span
                     className={cn(
@@ -384,10 +384,10 @@ export function ConsultantDashboard() {
                     )}
                   />
                   <span className="min-w-0 flex-1">
-                    <span className="block truncate text-sm font-semibold text-text">
+                    <span className="block break-words text-sm font-semibold leading-snug text-text">
                       {patient.patientDisplayName}
                     </span>
-                    <span className="mt-0.5 block truncate text-xs text-muted">
+                    <span className="mt-0.5 block break-words text-xs leading-snug text-muted">
                       {label(
                         patient.primaryAttentionReason ||
                           patient.attentionReasons[0],

@@ -26,7 +26,9 @@ const config: Config = {
       colors: {
         // Canonical Naje Health palette. Keep component colors in this token set.
         primary: {
-          DEFAULT: "rgb(var(--color-primary-500-rgb) / <alpha-value>)",
+          // Use the accessible action shade for unqualified `primary` utilities.
+          // Keep the lighter 500 shade available as `primary-500` for accents.
+          DEFAULT: "rgb(var(--color-primary-600-rgb) / <alpha-value>)",
           50: "rgb(var(--color-primary-50-rgb) / <alpha-value>)",
           100: "rgb(var(--color-primary-100-rgb) / <alpha-value>)",
           200: "rgb(var(--color-primary-200-rgb) / <alpha-value>)",

@@ -690,7 +690,7 @@ function StructuredCarePlanFields({
         <div className="space-y-3">
           {scheduleItems.map((item, index) => (
             <div key={item.id} className="rounded-lg border border-border bg-surface p-3">
-              <div className="grid gap-3 lg:grid-cols-[1fr_180px_96px_96px_auto] lg:items-end">
+              <div className="grid min-w-0 gap-3 lg:grid-cols-[minmax(0,1fr)_180px_96px_96px_auto] lg:items-end">
                 <div className="space-y-1.5">
                   <Label htmlFor={`schedule-title-${item.id}`}>Title</Label>
                   <Input

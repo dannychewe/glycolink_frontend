@@ -84,17 +84,17 @@ export function PendingLabsSection() {
             return (
               <div
                 key={item.labOrder.id}
-                className="flex items-center gap-3 px-5 py-3.5 transition-colors hover:bg-background"
+                className="flex min-w-0 items-center gap-3 px-5 py-3.5 transition-colors hover:bg-background"
               >
                 <span className={cn("h-9 w-1 shrink-0 rounded-full", critical ? "bg-danger" : "bg-warning")} />
                 <div className="min-w-0 flex-1">
-                  <p className="truncate text-sm font-semibold text-text">
+                  <p className="break-words text-sm font-semibold leading-snug text-text">
                     {item.patientName ?? `Patient ${item.labOrder.patientId.slice(0, 8)}…`}
                   </p>
-                  <p className="truncate text-xs text-muted">{testNames || "Lab order"}</p>
+                  <p className="break-words text-xs text-muted">{testNames || "Lab order"}</p>
                   <p className="text-xs text-muted">{formatDate(item.labOrder.orderedAt)}</p>
                 </div>
-                {critical ? <Badge variant="danger">Critical</Badge> : <Badge variant="warning">Review</Badge>}
+                {critical ? <Badge variant="danger" className="shrink-0">Critical</Badge> : <Badge variant="warning" className="shrink-0">Review</Badge>}
               </div>
             );
           })}

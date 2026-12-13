@@ -907,7 +907,7 @@ function ProgrammeSetupForm({
 
   return (
     <div className="space-y-4">
-      <div className="flex items-center gap-3">
+      <div className="flex flex-wrap items-center gap-3">
         <Button
           type="button"
           size="sm"
@@ -924,7 +924,7 @@ function ProgrammeSetupForm({
           <ArrowLeft className="size-4" />
           Back
         </Button>
-        <h2 className="text-lg font-semibold text-ink">
+        <h2 className="min-w-0 break-words text-lg font-semibold leading-snug text-ink">
           {selectedProgramme ? `Edit: ${selectedProgramme.name}` : "New care programme"}
         </h2>
       </div>
@@ -1733,8 +1733,8 @@ function ProgrammeJourneyEditor({ programmeId }: { programmeId: string }) {
   if (!programme) return <div className="mx-auto max-w-3xl p-6 text-sm text-muted">Loading care journey…</div>;
 
   return (
-    <div className="mx-auto max-w-3xl space-y-5 p-4 sm:p-6">
-      <div className="flex flex-wrap items-start justify-between gap-3">
+    <div className="mx-auto min-w-0 max-w-3xl space-y-5 p-4 sm:p-6 [overflow-wrap:anywhere]">
+      <div className="flex min-w-0 flex-wrap items-start justify-between gap-3">
         <div>
           <Button type="button" size="sm" variant="secondary" onClick={() => router.push(`/consultant/programmes/${programmeId}`)}><ArrowLeft className="size-4" /> Back to programme</Button>
           <h1 className="mt-4 text-2xl font-semibold">Edit care journey</h1>
@@ -1775,7 +1775,7 @@ function ProgrammeJourneyEditor({ programmeId }: { programmeId: string }) {
         )}
       </Panel>
       <div className="flex justify-end gap-2"><Button type="button" variant="secondary" onClick={() => router.push(`/consultant/programmes/${programmeId}`)}>Cancel</Button><Button type="button" disabled={!canManage || updateState.loading} onClick={() => void save()}><Save className="size-4" /> {updateState.loading ? "Saving…" : "Save milestones"}</Button></div>
-    </div>
+      </div>
   );
 }
 
@@ -2314,9 +2314,38 @@ function ProgrammesListView() {
             ) : null}
           </div>
         ) : (
-          <ul role="region" aria-label="Care programmes" className="divide-y divide-border border-y border-border bg-surface">
-            {visibleProgrammes.map((programme) => <li key={programme.id} className="space-y-3 px-4 py-4 sm:px-5"><div className="flex flex-wrap items-start justify-between gap-3"><div className="min-w-0"><Button href={`/consultant/programmes/${programme.id}`} variant="ghost" size="sm" className="h-auto max-w-full justify-start whitespace-normal break-words p-0 text-left font-semibold leading-5 text-ink hover:bg-transparent hover:text-primary hover:underline">{programme.name}</Button><p className="mt-1 break-words font-mono text-xs text-muted">{programme.code}</p></div><Badge variant={statusVariant(programme.status)} className="gap-1.5 rounded-md px-2 py-1 tracking-normal"><span aria-hidden="true" className="size-1.5 shrink-0 rounded-full bg-current" />{titleCase(programme.status)}</Badge></div><dl className="grid grid-cols-2 gap-3 text-xs sm:grid-cols-4"><div><dt className="text-muted">Starts</dt><dd className="mt-1 tabular-nums text-text">{programme.startsAt ? formatDate(programme.startsAt) : "Not set"}</dd></div><div><dt className="text-muted">Ends</dt><dd className="mt-1 tabular-nums text-text">{programme.endsAt ? formatDate(programme.endsAt) : "Not set"}</dd></div><div><dt className="text-muted">Duration</dt><dd className="mt-1 text-text">{programme.defaultDurationDays ? `${programme.defaultDurationDays} days` : "Open-ended"}</dd></div><div><dt className="text-muted">Enrolment</dt><dd className={programme.status === "ACTIVE" && programme.enrolmentOpen ? "mt-1 font-medium text-success" : "mt-1 text-muted"}>{programme.status === "ACTIVE" && programme.enrolmentOpen ? "Open" : "Closed"}</dd></div></dl><div className="flex justify-end"><Button href={`/consultant/programmes/${programme.id}`} variant="secondary" size="sm">View details</Button></div></li>)}
-          </ul>
+          <>
+            <div className="divide-y divide-border border-y border-border bg-surface xl:hidden" role="region" aria-label="Care programmes">
+              {visibleProgrammes.map((programme) => (
+                <article key={programme.id} className="space-y-3 p-4">
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="min-w-0">
+                      <Button href={`/consultant/programmes/${programme.id}`} variant="ghost" size="sm" className="h-auto max-w-full justify-start whitespace-normal break-words p-0 text-left font-semibold leading-5 text-ink hover:bg-transparent hover:text-primary hover:underline">{programme.name}</Button>
+                      <p className="mt-1 break-words font-mono text-xs text-muted">{programme.code}</p>
+                    </div>
+                    <Badge variant={statusVariant(programme.status)} className="shrink-0 rounded-md px-2 py-1 tracking-normal">{titleCase(programme.status)}</Badge>
+                  </div>
+                  <dl className="grid grid-cols-2 gap-x-4 gap-y-3 text-xs sm:grid-cols-4">
+                    <div><dt className="text-muted">Starts</dt><dd className="mt-1 tabular-nums text-text">{programme.startsAt ? formatDate(programme.startsAt) : "Not set"}</dd></div>
+                    <div><dt className="text-muted">Ends</dt><dd className="mt-1 tabular-nums text-text">{programme.endsAt ? formatDate(programme.endsAt) : "Not set"}</dd></div>
+                    <div><dt className="text-muted">Duration</dt><dd className="mt-1 text-text">{programme.defaultDurationDays ? `${programme.defaultDurationDays} days` : "Open-ended"}</dd></div>
+                    <div><dt className="text-muted">Enrolment</dt><dd className={programme.status === "ACTIVE" && programme.enrolmentOpen ? "mt-1 font-medium text-success" : "mt-1 text-muted"}>{programme.status === "ACTIVE" && programme.enrolmentOpen ? "Open" : "Closed"}</dd></div>
+                  </dl>
+                  <div className="flex justify-end"><Button href={`/consultant/programmes/${programme.id}`} variant="secondary" size="sm">View details</Button></div>
+                </article>
+              ))}
+            </div>
+            <div className="hidden overflow-x-auto border-y border-border bg-surface xl:block" role="region" aria-label="Care programmes" tabIndex={0}>
+              <table className="w-full min-w-[760px] table-fixed text-left text-sm">
+                <thead className="bg-background text-xs font-semibold uppercase tracking-wide text-muted">
+                  <tr><th scope="col" className="w-[28%] px-4 py-3">Programme</th><th scope="col" className="px-3 py-3">Status</th><th scope="col" className="px-3 py-3">Starts</th><th scope="col" className="px-3 py-3">Ends</th><th scope="col" className="px-3 py-3">Duration</th><th scope="col" className="px-3 py-3">Enrolment</th><th scope="col" className="px-3 py-3 text-right">Action</th></tr>
+                </thead>
+                <tbody className="divide-y divide-border">
+                  {visibleProgrammes.map((programme) => <tr key={programme.id} className="align-middle hover:bg-background/70"><th scope="row" className="px-4 py-3 text-left font-medium"><Button href={`/consultant/programmes/${programme.id}`} variant="ghost" size="sm" className="h-auto max-w-full justify-start whitespace-normal break-words p-0 text-left font-semibold leading-5 text-ink hover:bg-transparent hover:text-primary hover:underline">{programme.name}</Button><p className="mt-1 break-all font-mono text-xs font-normal text-muted">{programme.code}</p></th><td className="px-3 py-3"><Badge variant={statusVariant(programme.status)} className="rounded-md px-2 py-1 tracking-normal">{titleCase(programme.status)}</Badge></td><td className="px-3 py-3 tabular-nums text-text">{programme.startsAt ? formatDate(programme.startsAt) : "Not set"}</td><td className="px-3 py-3 tabular-nums text-text">{programme.endsAt ? formatDate(programme.endsAt) : "Not set"}</td><td className="px-3 py-3 text-text">{programme.defaultDurationDays ? `${programme.defaultDurationDays} days` : "Open-ended"}</td><td className={programme.status === "ACTIVE" && programme.enrolmentOpen ? "px-3 py-3 font-medium text-success" : "px-3 py-3 text-muted"}>{programme.status === "ACTIVE" && programme.enrolmentOpen ? "Open" : "Closed"}</td><td className="px-3 py-3 text-right"><Button href={`/consultant/programmes/${programme.id}`} variant="secondary" size="sm">View</Button></td></tr>)}
+                </tbody>
+              </table>
+            </div>
+          </>
         )}
         {!programmesQuery.error && programmesQuery.data ? (
           <footer className="flex flex-wrap items-center justify-between gap-3 py-3">
@@ -3778,7 +3807,7 @@ function ProgrammeDetailsView({ programmeId }: { programmeId: string }) {
   const settings = parseProgrammeSettings(programme.settingsJson);
 
   return (
-    <div className="space-y-4">
+    <div className="min-w-0 space-y-4 [overflow-wrap:anywhere]">
       <header className="flex flex-wrap items-center justify-between gap-3 border-b border-border pb-4">
         <div className="flex min-w-0 items-start gap-3">
           <Button
@@ -3793,7 +3822,7 @@ function ProgrammeDetailsView({ programmeId }: { programmeId: string }) {
           </Button>
           <div className="min-w-0">
             <div className="flex flex-wrap items-center gap-2">
-              <h1 className="break-words text-xl font-semibold text-ink">{programme.name}</h1>
+              <h1 className="min-w-0 break-words text-xl font-semibold leading-snug text-ink">{programme.name}</h1>
               <Badge variant={statusVariant(programme.status)}>{titleCase(programme.status)}</Badge>
             </div>
             <p className="mt-1 text-sm text-muted">
@@ -4006,9 +4035,21 @@ function ProgrammeDetailsView({ programmeId }: { programmeId: string }) {
                       : "No patients enrolled yet."}
                 </PanelEmpty>
               ) : (
-                <ul className="divide-y divide-border">
-                    {filteredEnrolments.map((enrolment) => <li key={enrolment.id} className="space-y-3 py-4 first:pt-0 last:pb-0"><div className="flex flex-wrap items-start justify-between gap-3"><div className="min-w-0"><h3 className="break-words font-semibold">{enrolment.patient.fullName ?? enrolment.patient.email ?? enrolment.patient.id}</h3><p className="mt-1 text-sm text-muted">Lead clinician: {enrolment.leadProvider?.displayName ?? "Unassigned"}</p></div><Badge variant={statusVariant(enrolment.status)}>{titleCase(enrolment.status)}</Badge></div><dl className="grid grid-cols-2 gap-3 text-sm sm:max-w-md"><div><dt className="text-xs text-muted">Clinical plan</dt><dd className="mt-1">{enrolment.carePlanReady ? "Ready" : "Pending"}</dd></div><div><dt className="text-xs text-muted">Shared plans</dt><dd className="mt-1">{enrolment.hasSharedPlanAccess ? "Access active" : "Locked"}</dd></div></dl><div className="flex justify-end"><Button type="button" size="sm" variant="secondary" onClick={() => setSelectedEnrolmentId(enrolment.id)}><Eye className="size-4" /> Manage</Button></div></li>)}
+                <>
+                <ul className="divide-y divide-border xl:hidden">
+                    {filteredEnrolments.map((enrolment) => <li key={enrolment.id} className="space-y-3 px-5 py-4"><div className="flex flex-wrap items-start justify-between gap-3"><div className="min-w-0 flex-1"><h3 className="break-words font-semibold leading-snug">{enrolment.patient.fullName ?? enrolment.patient.email ?? enrolment.patient.id}</h3><p className="mt-1 break-words text-sm text-muted">Lead clinician: {enrolment.leadProvider?.displayName ?? "Unassigned"}</p></div><Badge variant={statusVariant(enrolment.status)} className="shrink-0">{titleCase(enrolment.status)}</Badge></div><dl className="grid grid-cols-2 gap-3 text-sm sm:max-w-md"><div><dt className="text-xs text-muted">Clinical plan</dt><dd className="mt-1 break-words">{enrolment.carePlanReady ? "Ready" : "Pending"}</dd></div><div><dt className="text-xs text-muted">Shared plans</dt><dd className="mt-1 break-words">{enrolment.hasSharedPlanAccess ? "Access active" : "Locked"}</dd></div><div className="col-span-2 flex justify-end"><Button type="button" size="sm" variant="secondary" onClick={() => setSelectedEnrolmentId(enrolment.id)}><Eye className="size-4" /> Manage</Button></div></dl></li>)}
                   </ul>
+                <div className="hidden overflow-x-auto border-t border-border xl:block" role="region" aria-label="Enrolled patients" tabIndex={0}>
+                  <table className="w-full min-w-[800px] table-fixed text-left text-sm">
+                    <thead className="bg-background text-xs font-semibold uppercase tracking-wide text-muted">
+                      <tr><th scope="col" className="w-[28%] px-4 py-3">Patient</th><th scope="col" className="w-[22%] px-3 py-3">Lead clinician</th><th scope="col" className="px-3 py-3">Status</th><th scope="col" className="px-3 py-3">Clinical plan</th><th scope="col" className="px-3 py-3">Shared plans</th><th scope="col" className="px-3 py-3 text-right">Action</th></tr>
+                    </thead>
+                    <tbody className="divide-y divide-border">
+                      {filteredEnrolments.map((enrolment) => <tr key={enrolment.id} className="hover:bg-background/70"><th scope="row" className="px-4 py-3 text-left font-medium"><span className="block break-words">{enrolment.patient.fullName ?? enrolment.patient.email ?? enrolment.patient.id}</span></th><td className="break-words px-3 py-3 text-text">{enrolment.leadProvider?.displayName ?? "Unassigned"}</td><td className="px-3 py-3"><Badge variant={statusVariant(enrolment.status)} className="rounded-md px-2 py-1 tracking-normal">{titleCase(enrolment.status)}</Badge></td><td className="px-3 py-3 text-text">{enrolment.carePlanReady ? "Ready" : "Pending"}</td><td className="px-3 py-3 text-text">{enrolment.hasSharedPlanAccess ? "Access active" : "Locked"}</td><td className="px-3 py-3 text-right"><Button type="button" size="sm" variant="secondary" onClick={() => setSelectedEnrolmentId(enrolment.id)}><Eye className="size-4" /> Manage</Button></td></tr>)}
+                    </tbody>
+                  </table>
+                </div>
+                </>
               )}
             </Panel>
           )
@@ -4292,9 +4333,17 @@ export function ProgrammeAdminDashboard({
   workflow?: ProgrammeAdminWorkflow;
   programmeId?: string;
 }) {
-  if (workflow === "setup") return <ProgrammeSetupForm programmeId={programmeId} />;
-  if (workflow === "journey" && programmeId) return <ProgrammeJourneyEditor programmeId={programmeId} />;
-  if (workflow === "details" && programmeId) return <ProgrammeDetailsView programmeId={programmeId} />;
-  if ((workflow === "enrolment" || workflow === "activation") && programmeId) return <ProgrammeDetailsView programmeId={programmeId} />;
-  return <ProgrammesListView />;
+  return (
+    <div className="min-w-0 [overflow-wrap:anywhere]">
+      {workflow === "setup" ? (
+        <ProgrammeSetupForm programmeId={programmeId} />
+      ) : workflow === "journey" && programmeId ? (
+        <ProgrammeJourneyEditor programmeId={programmeId} />
+      ) : (workflow === "details" || workflow === "enrolment" || workflow === "activation") && programmeId ? (
+        <ProgrammeDetailsView programmeId={programmeId} />
+      ) : (
+        <ProgrammesListView />
+      )}
+    </div>
+  );
 }
