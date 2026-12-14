@@ -13,6 +13,8 @@ const REFRESH_EXPIRES_IN_KEY = "glycolink.refreshExpiresIn";
 const USER_CACHE_KEY = "glycolink.user";
 
 let inMemoryTokens: AuthTokens | null = null;
+let credentialRevision = 0;
+let sessionIdentity = 0;
 const listeners = new Set<() => void>();
 
 function canUseStorage() {
@@ -68,7 +70,17 @@ export function getRefreshToken() {
   return getStoredTokens()?.refreshToken ?? null;
 }
 
-export function setStoredTokens(tokens: AuthTokens) {
+export function getCredentialRevision() {
+  return credentialRevision;
+}
+
+export function getSessionIdentity() {
+  return sessionIdentity;
+}
+
+export function setStoredTokens(tokens: AuthTokens, options?: { preserveSessionIdentity?: boolean }) {
+  credentialRevision += 1;
+  if (!options?.preserveSessionIdentity) sessionIdentity += 1;
   inMemoryTokens = tokens;
 
   if (canUseStorage()) {
@@ -86,6 +98,8 @@ export function setStoredTokens(tokens: AuthTokens) {
 }
 
 export function clearStoredTokens() {
+  credentialRevision += 1;
+  sessionIdentity += 1;
   inMemoryTokens = null;
 
   if (canUseStorage()) {

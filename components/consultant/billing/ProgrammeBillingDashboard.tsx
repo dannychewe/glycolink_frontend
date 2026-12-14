@@ -58,7 +58,7 @@ type InvoicesData = {
 };
 
 type PricesData = {
-  programmePrices: Array<{
+  managedProgrammePrices: Array<{
     id: string;
     programmeId: string;
     name: string;
@@ -312,7 +312,7 @@ export function ProgrammeBillingDashboard({
 
   const summary = summaryQuery.data?.clinicProgrammeBillingSummary;
   const invoices = invoicesQuery.data?.programmeInvoices.items ?? [];
-  const prices = pricesQuery.data?.programmePrices ?? [];
+  const prices = pricesQuery.data?.managedProgrammePrices ?? [];
   const programmes = programmesQuery.data?.clinicCareProgrammes ?? [];
   const enrolments = enrolmentsQuery.data?.clinicProgrammeEnrolments ?? [];
   const payers = payersQuery.data?.programmePayers ?? [];

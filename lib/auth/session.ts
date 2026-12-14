@@ -2,6 +2,7 @@
 
 import {
   clearCachedCredentials,
+  getCredentialRevision,
   getRefreshToken,
   setStoredTokens,
   type AuthTokens,
@@ -92,52 +93,65 @@ export function shouldRefreshFromGraphQLErrors(errors?: readonly GraphQLErrorLik
 
 async function requestTokenRefresh() {
   const refreshToken = getRefreshToken();
+  const revision = getCredentialRevision();
 
   if (!refreshToken) {
     clearCachedCredentials();
     return null;
   }
 
-  const response = await fetch(getGraphqlEndpoint(), {
-    method: "POST",
-    credentials: "include",
-    headers: {
-      "Content-Type": "application/json",
-    },
-    body: JSON.stringify({
-      query: `
-        mutation Refresh($refreshToken: String!) {
-          refreshToken(refreshToken: $refreshToken) {
-            token
-            refreshToken
-            refreshExpiresIn
-          }
-        }
-      `,
-      variables: {
-        refreshToken,
+  try {
+    const response = await fetch(getGraphqlEndpoint(), {
+      method: "POST",
+      credentials: "include",
+      headers: {
+        "Content-Type": "application/json",
       },
-    }),
-  });
+      body: JSON.stringify({
+        query: `
+          mutation Refresh($refreshToken: String!) {
+            refreshToken(refreshToken: $refreshToken) {
+              token
+              refreshToken
+              refreshExpiresIn
+            }
+          }
+        `,
+        variables: {
+          refreshToken,
+        },
+      }),
+    });
 
-  const payload = (await response.json()) as RefreshTokensResponse;
-  const nextTokens = payload.data?.refreshToken;
+    const payload = (await response.json()) as RefreshTokensResponse;
+    const nextTokens = payload.data?.refreshToken;
 
-  if (!response.ok || !nextTokens || (payload.errors?.length ?? 0) > 0) {
-    clearCachedCredentials();
+    // A logout or new login may have replaced this session while refresh was in flight.
+    if (revision !== getCredentialRevision() || getRefreshToken() !== refreshToken) {
+      return null;
+    }
+
+    if (!response.ok || !nextTokens || (payload.errors?.length ?? 0) > 0) {
+      clearCachedCredentials();
+      return null;
+    }
+
+    setStoredTokens({
+      token: nextTokens.token,
+      refreshToken: nextTokens.refreshToken,
+      refreshExpiresIn: nextTokens.refreshExpiresIn ?? null,
+    }, { preserveSessionIdentity: true });
+    return {
+      token: nextTokens.token,
+      refreshToken: nextTokens.refreshToken,
+      refreshExpiresIn: nextTokens.refreshExpiresIn ?? null,
+    };
+  } catch {
+    if (revision === getCredentialRevision() && getRefreshToken() === refreshToken) {
+      clearCachedCredentials();
+    }
     return null;
   }
-
-  setStoredTokens({
-    token: nextTokens.token,
-    refreshToken: nextTokens.refreshToken,
-    refreshExpiresIn: nextTokens.refreshExpiresIn ?? null,
-  });
-  return {
-    token: nextTokens.token,
-    refreshToken: nextTokens.refreshToken,
-    refreshExpiresIn: nextTokens.refreshExpiresIn ?? null,
-  };
 }
 
 export async function refreshSessionTokens() {

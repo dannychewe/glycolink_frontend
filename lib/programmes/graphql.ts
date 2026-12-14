@@ -2390,7 +2390,7 @@ export const PROGRAMME_PAYMENT_INTENTS_QUERY = gql`
 export const PROGRAMME_PRICES_QUERY = gql`
   ${PROGRAMME_PRICE_FIELDS}
   query ProgrammePrices($programmeId: UUID) {
-    programmePrices: managedProgrammePrices(programmeId: $programmeId) {
+    managedProgrammePrices(programmeId: $programmeId) {
       ...ProgrammePriceFields
     }
   }

@@ -1,9 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { useApolloClient, useMutation } from "@apollo/client";
-import { LOGOUT_MUTATION } from "@/lib/auth/graphql";
-import { clearCachedCredentials, getRefreshToken } from "@/lib/auth/storage";
+import { useAuth } from "@/features/auth/auth-context";
 import { cn } from "@/lib/utils/cn";
 
 type LogoutButtonProps = Readonly<{
@@ -11,26 +9,16 @@ type LogoutButtonProps = Readonly<{
 }>;
 
 export function LogoutButton({ variant = "sidebar" }: LogoutButtonProps) {
-  const client = useApolloClient();
+  const { logout } = useAuth();
   const [loading, setLoading] = useState(false);
-  const [logout] = useMutation(LOGOUT_MUTATION);
 
   async function handleLogout() {
     setLoading(true);
-    const refreshToken = getRefreshToken();
-
-    // Best-effort server-side revocation; do not block redirect on it
-    if (refreshToken) {
-      try {
-        await logout({ variables: { refreshToken } });
-      } catch {
-        // ignored — we clear locally regardless
-      }
+    try {
+      await logout();
+    } finally {
+      window.location.replace("/login");
     }
-
-    clearCachedCredentials();
-    await client.clearStore();
-    window.location.replace("/login");
   }
 
   if (variant === "header") {

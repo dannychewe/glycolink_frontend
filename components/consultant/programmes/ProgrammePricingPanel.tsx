@@ -32,7 +32,7 @@ import {
 } from "@/lib/programmes/graphql";
 import { hasProgrammePermission } from "@/lib/programmes/permissions";
 
-type PricesData = { programmePrices: ProgrammePrice[] };
+type PricesData = { managedProgrammePrices: ProgrammePrice[] };
 type PriceForm = {
   name: string;
   description: string;
@@ -121,13 +121,13 @@ export function ProgrammePricingPanel({
   );
   const prices = useMemo(
     () =>
-      [...(query.data?.programmePrices ?? [])].sort(
+      [...(query.data?.managedProgrammePrices ?? [])].sort(
         (a, b) =>
           Number(b.active) - Number(a.active) ||
           b.versionNumber - a.versionNumber ||
           b.createdAt.localeCompare(a.createdAt),
       ),
-    [query.data?.programmePrices],
+    [query.data?.managedProgrammePrices],
   );
   const saving = createState.loading || updateState.loading;
   const currentPrices = prices.filter((price) => price.active);

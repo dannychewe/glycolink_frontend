@@ -24,9 +24,9 @@ export function Navbar() {
   const pathname = usePathname();
 
   function handleLogout() {
+    closeMenu();
     startTransition(() => {
-      void logout();
-      closeMenu();
+      void logout().finally(() => window.location.replace("/login"));
     });
   }
 

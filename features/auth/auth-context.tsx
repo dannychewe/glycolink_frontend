@@ -19,6 +19,7 @@ import {
 import {
   cacheStoredUser,
   clearCachedCredentials,
+  getSessionIdentity,
   getStoredTokens,
   getStoredUser,
   setStoredTokens,
@@ -268,7 +269,10 @@ function isLikelyAuthFailure(error: unknown) {
     .toString()
     .toLowerCase();
 
-  return message.includes("token") && (message.includes("expired") || message.includes("invalid"));
+  return (
+    (message.includes("token") && (message.includes("expired") || message.includes("invalid"))) ||
+    message.includes("signature has expired")
+  );
 }
 
 async function fetchPostLoginRedirect(client: ApolloClient<object>) {
@@ -310,6 +314,7 @@ export function AuthProvider({ children }: Readonly<{ children: React.ReactNode 
   }, []);
 
   const bootstrapSession = useCallback(async () => {
+    const sessionIdentity = getSessionIdentity();
     const tokens = getStoredTokens();
 
     if (!tokens) {
@@ -322,12 +327,20 @@ export function AuthProvider({ children }: Readonly<{ children: React.ReactNode 
     try {
       const activeTokens = tokens.token ? tokens : await refreshSessionTokens();
 
+      if (sessionIdentity !== getSessionIdentity()) {
+        return null;
+      }
+
       if (!activeTokens) {
         resetSessionState();
         return null;
       }
 
       const currentUser = await fetchAuthenticatedUser(client);
+
+      if (sessionIdentity !== getSessionIdentity()) {
+        return null;
+      }
 
       if (!currentUser) {
         resetSessionState();
@@ -381,6 +394,9 @@ export function AuthProvider({ children }: Readonly<{ children: React.ReactNode 
       cacheUser(normalizedUser);
       return normalizedUser;
     } catch (error) {
+      if (sessionIdentity !== getSessionIdentity()) {
+        return null;
+      }
       const code = getGraphQLErrorCode(error);
       if (isLikelyAuthFailure(error) || code === "AUTH_USER_INACTIVE") {
         clearCachedCredentials();
@@ -415,6 +431,12 @@ export function AuthProvider({ children }: Readonly<{ children: React.ReactNode 
 
   const login = useCallback(
     async ({ email, password }: { email: string; password: string }) => {
+      // Start every credential attempt from an empty client session so a prior
+      // account cannot influence the login request or the resulting cache.
+      clearCachedCredentials();
+      resetSessionState();
+      await client.clearStore();
+
       const result = await client.mutate<{
         login: {
           token: string;
@@ -424,6 +446,7 @@ export function AuthProvider({ children }: Readonly<{ children: React.ReactNode 
       }>({
         mutation: LOGIN_MUTATION,
         variables: { email, password },
+        context: { skipAuth: true, skipAuthRefresh: true },
       });
 
       const payload = result.data?.login;
@@ -438,9 +461,19 @@ export function AuthProvider({ children }: Readonly<{ children: React.ReactNode 
         refreshExpiresIn: null,
       });
 
-      const currentUser = await fetchAuthenticatedUser(client);
+      let currentUser: AuthUser | null;
+      try {
+        currentUser = await fetchAuthenticatedUser(client);
+      } catch (error) {
+        clearCachedCredentials();
+        resetSessionState();
+        await client.clearStore();
+        throw error;
+      }
 
       if (!currentUser) {
+        clearCachedCredentials();
+        resetSessionState();
         throw new Error("Login succeeded but current user could not be loaded.");
       }
 
@@ -487,7 +520,7 @@ export function AuthProvider({ children }: Readonly<{ children: React.ReactNode 
 
       return normalizedUser;
     },
-    [client],
+    [client, resetSessionState],
   );
 
   const register = useCallback(
@@ -502,6 +535,7 @@ export function AuthProvider({ children }: Readonly<{ children: React.ReactNode 
           fullName,
           accountType,
         },
+        context: { skipAuth: true, skipAuthRefresh: true },
       });
 
       const payload = result.data?.register;
@@ -524,6 +558,7 @@ export function AuthProvider({ children }: Readonly<{ children: React.ReactNode 
       }>({
         mutation: VERIFY_EMAIL_MUTATION,
         variables: { token },
+        context: { skipAuth: true, skipAuthRefresh: true },
       });
 
       const verifiedUser = result.data?.verify?.user ?? null;
@@ -547,6 +582,7 @@ export function AuthProvider({ children }: Readonly<{ children: React.ReactNode 
       }>({
         mutation: RESEND_VERIFICATION_MUTATION,
         variables: { email },
+        context: { skipAuth: true, skipAuthRefresh: true },
       });
 
       return result.data?.resendVerification ?? { success: false };
@@ -557,6 +593,16 @@ export function AuthProvider({ children }: Readonly<{ children: React.ReactNode 
   const logout = useCallback(async () => {
     const tokens = getStoredTokens();
 
+    // Invalidate locally first. Any in-flight token refresh will see the
+    // credential revision change and cannot restore the account being signed out.
+    clearCachedCredentials();
+    resetSessionState();
+    try {
+      await client.clearStore();
+    } catch {
+      // The browser session must still be cleared if Apollo cache cleanup fails.
+    }
+
     try {
       if (tokens?.refreshToken) {
         await client.mutate({
@@ -564,13 +610,18 @@ export function AuthProvider({ children }: Readonly<{ children: React.ReactNode 
           variables: {
             refreshToken: tokens.refreshToken,
           },
+          context: { skipAuth: true, skipAuthRefresh: true },
         });
       }
     } catch {
       // Clear the local session even if the backend session has already expired.
     } finally {
       clearCachedCredentials();
-      await client.clearStore();
+      try {
+        await client.clearStore();
+      } catch {
+        // Local credentials are already removed.
+      }
       resetSessionState();
     }
   }, [client, resetSessionState]);
@@ -582,6 +633,7 @@ export function AuthProvider({ children }: Readonly<{ children: React.ReactNode 
       }>({
         mutation: REQUEST_PASSWORD_RESET_MUTATION,
         variables: { email },
+        context: { skipAuth: true, skipAuthRefresh: true },
       });
 
       return result.data?.requestPasswordReset ?? { success: false };
@@ -596,6 +648,7 @@ export function AuthProvider({ children }: Readonly<{ children: React.ReactNode 
       }>({
         mutation: RESET_PASSWORD_MUTATION,
         variables: { token, newPassword },
+        context: { skipAuth: true, skipAuthRefresh: true },
       });
 
       return result.data?.resetPassword ?? { success: false };

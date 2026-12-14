@@ -1,7 +1,7 @@
 import { ApolloClient, ApolloLink, InMemoryCache, Observable } from "@apollo/client";
 import { onError } from "@apollo/client/link/error";
 import { createUploadLink } from "apollo-upload-client";
-import { getAccessToken } from "@/lib/auth/storage";
+import { getAccessToken, getCredentialRevision } from "@/lib/auth/storage";
 import { refreshSessionTokens, shouldRefreshFromGraphQLErrors } from "@/lib/auth/session";
 
 let apolloClient: ApolloClient<unknown> | null = null;
@@ -9,21 +9,31 @@ let apolloClient: ApolloClient<unknown> | null = null;
 function createApolloClient() {
   const authLink = new ApolloLink((operation, forward) => {
     const accessToken = getAccessToken();
+    const credentialRevision = getCredentialRevision();
 
-    operation.setContext(({ headers = {} }: { headers?: Record<string, string> }) => ({
-      headers: accessToken
-        ? {
-            ...headers,
-            Authorization: `Bearer ${accessToken}`,
-          }
-        : headers,
-    }));
+    operation.setContext({ credentialRevision });
+
+    operation.setContext(({ headers = {} }: { headers?: Record<string, string> }) => {
+      const nextHeaders = { ...headers };
+      if (operation.getContext().skipAuth) {
+        delete nextHeaders.Authorization;
+        delete nextHeaders.authorization;
+      } else if (accessToken) {
+        nextHeaders.Authorization = `Bearer ${accessToken}`;
+      }
+      return { headers: nextHeaders };
+    });
 
     return forward(operation);
   });
 
   const errorLink = onError(({ graphQLErrors, operation, forward }) => {
-    if (!shouldRefreshFromGraphQLErrors(graphQLErrors)) {
+    const context = operation.getContext();
+    if (
+      context.skipAuthRefresh ||
+      context.credentialRevision !== getCredentialRevision() ||
+      !shouldRefreshFromGraphQLErrors(graphQLErrors)
+    ) {
       return;
     }
 
