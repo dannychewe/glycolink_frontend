@@ -1,6 +1,7 @@
 "use client";
 import { ProgrammeProviderOfferSettings } from "@/components/consultant/programmes/ProgrammeProviderOfferSettings";
 import { ProgrammePricingPanel } from "@/components/consultant/programmes/ProgrammePricingPanel";
+import { ProgrammeCareTeamPanel } from "@/components/consultant/programmes/ProgrammeCareTeamPanel";
 
 import { FormEvent, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
@@ -128,7 +129,7 @@ type CarePlanProgrammesData = {
   carePlanProgrammes: CarePlanProgramme[];
 };
 
-type ProgrammePlanTab = "overview" | "general" | "meal" | "exercise" | "patients" | "cohorts" | "journey" | "sharing" | "pricing" | "settings";
+type ProgrammePlanTab = "overview" | "general" | "meal" | "exercise" | "patients" | "cohorts" | "care-team" | "journey" | "sharing" | "pricing" | "settings";
 
 type ProgrammePlanForm = {
   title: string;
@@ -238,6 +239,7 @@ const programmePlanTabs: Array<{ key: ProgrammePlanTab; label: string }> = [
   { key: "exercise", label: "Exercise Plans" },
   { key: "patients", label: "Patients" },
   { key: "cohorts", label: "Cohorts" },
+  { key: "care-team", label: "Care team" },
   { key: "journey", label: "Care Journey" },
   { key: "sharing", label: "Sharing" },
   { key: "pricing", label: "Pricing" },
@@ -4059,6 +4061,10 @@ function ProgrammeDetailsView({ programmeId }: { programmeId: string }) {
 
         {activeTab === "cohorts" ? (
           <ProgrammeCohortsPanel programmeId={programme.id} canManage={canManageProgrammes} />
+        ) : null}
+
+        {activeTab === "care-team" ? (
+          <ProgrammeCareTeamPanel programmeId={programme.id} canManage={canManageProgrammes} />
         ) : null}
 
         {activeTab === "journey" ? (
