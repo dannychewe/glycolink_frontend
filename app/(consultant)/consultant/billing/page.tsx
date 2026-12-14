@@ -1,5 +1,9 @@
 import { ProgrammeBillingDashboard } from "@/components/consultant/billing/ProgrammeBillingDashboard";
-import { ProgrammeAccessSummary, ProgrammePermissionGate } from "@/components/consultant/programmes/ProgrammePermissionGate";
+import { ProgrammeBillingTabs } from "@/components/consultant/billing/ProgrammeBillingTabs";
+import {
+  ProgrammeAccessSummary,
+  ProgrammePermissionGate,
+} from "@/components/consultant/programmes/ProgrammePermissionGate";
 import { ProgrammePermissionNotice } from "@/components/consultant/programmes/ProgrammePermissionNotice";
 import { Container } from "@/components/ui/container";
 import { PageHeader } from "@/components/ui/page-header";
@@ -12,6 +16,7 @@ export default function ConsultantBillingPage() {
         title="Programme billing"
         description="Track programme invoices, collections, entitlement status, and billing setup gaps."
       />
+      <ProgrammeBillingTabs active="overview" />
 
       <ProgrammeAccessSummary />
       <ProgrammePermissionNotice scope="billing" />

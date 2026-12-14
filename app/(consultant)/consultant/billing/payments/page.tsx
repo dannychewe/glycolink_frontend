@@ -1,5 +1,9 @@
 import { ProgrammeBillingDashboard } from "@/components/consultant/billing/ProgrammeBillingDashboard";
-import { ProgrammeAccessSummary, ProgrammePermissionGate } from "@/components/consultant/programmes/ProgrammePermissionGate";
+import { ProgrammeBillingTabs } from "@/components/consultant/billing/ProgrammeBillingTabs";
+import {
+  ProgrammeAccessSummary,
+  ProgrammePermissionGate,
+} from "@/components/consultant/programmes/ProgrammePermissionGate";
 import { ProgrammePermissionNotice } from "@/components/consultant/programmes/ProgrammePermissionNotice";
 import { Container } from "@/components/ui/container";
 import { PageHeader } from "@/components/ui/page-header";
@@ -10,12 +14,13 @@ export default function ConsultantBillingPaymentsPage() {
       <PageHeader
         eyebrow="Collections"
         title="Payment status"
-        description="Review and refresh mobile money payment status for programme invoices."
+        description="Browse payment intents and open a detail view to review or refresh their latest status."
         breadcrumbs={[
           { label: "Programme billing", href: "/consultant/billing" },
           { label: "Payments" },
         ]}
       />
+      <ProgrammeBillingTabs active="payments" />
       <ProgrammeAccessSummary />
       <ProgrammePermissionNotice scope="billing" />
       <ProgrammePermissionGate permissions={["billing.view"]}>

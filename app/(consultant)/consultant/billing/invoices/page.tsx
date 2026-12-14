@@ -1,5 +1,9 @@
 import { ProgrammeBillingDashboard } from "@/components/consultant/billing/ProgrammeBillingDashboard";
-import { ProgrammeAccessSummary, ProgrammePermissionGate } from "@/components/consultant/programmes/ProgrammePermissionGate";
+import { ProgrammeBillingTabs } from "@/components/consultant/billing/ProgrammeBillingTabs";
+import {
+  ProgrammeAccessSummary,
+  ProgrammePermissionGate,
+} from "@/components/consultant/programmes/ProgrammePermissionGate";
 import { ProgrammePermissionNotice } from "@/components/consultant/programmes/ProgrammePermissionNotice";
 import { Container } from "@/components/ui/container";
 import { PageHeader } from "@/components/ui/page-header";
@@ -10,12 +14,13 @@ export default function ConsultantBillingInvoicesPage() {
       <PageHeader
         eyebrow="Payment requests"
         title="Programme invoices"
-        description="Attach a payer and price to an enrolment, then create a payment request for continuity care."
+        description="Review programme invoices and open the setup dialog to attach billing or create an invoice."
         breadcrumbs={[
           { label: "Programme billing", href: "/consultant/billing" },
           { label: "Invoices" },
         ]}
       />
+      <ProgrammeBillingTabs active="invoices" />
       <ProgrammeAccessSummary />
       <ProgrammePermissionNotice scope="billing" />
       <ProgrammePermissionGate permissions={["billing.manage"]}>

@@ -2,7 +2,7 @@
 
 import { FormEvent, useMemo, useState } from "react";
 import { useMutation, useQuery } from "@apollo/client";
-import { Check, CreditCard, Pencil, Plus, RefreshCw, X } from "lucide-react";
+import { Check, CreditCard, Pencil, Plus, RefreshCw } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -16,6 +16,7 @@ import {
 } from "@/components/ui/panel";
 import { Select } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
+import { DetailModal } from "@/components/ui/detail-modal";
 import { useAuth } from "@/features/auth/auth-context";
 import { getGraphQLErrorMessage } from "@/lib/auth/session";
 import {
@@ -101,6 +102,8 @@ export function ProgrammePricingPanel({
   const [form, setForm] = useState<PriceForm>(emptyForm);
   const [editing, setEditing] = useState<ProgrammePrice | null>(null);
   const [deactivating, setDeactivating] = useState<ProgrammePrice | null>(null);
+  const [priceDialogOpen, setPriceDialogOpen] = useState(false);
+  const [showHistory, setShowHistory] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const query = useQuery<PricesData>(PROGRAMME_PRICES_QUERY, {
@@ -127,6 +130,8 @@ export function ProgrammePricingPanel({
     [query.data?.programmePrices],
   );
   const saving = createState.loading || updateState.loading;
+  const currentPrices = prices.filter((price) => price.active);
+  const priceHistory = prices.filter((price) => !price.active);
 
   function startEdit(price: ProgrammePrice) {
     setError(null);
@@ -143,6 +148,7 @@ export function ProgrammePricingPanel({
       effectiveEndDate: price.effectiveEndDate?.slice(0, 10) ?? "",
       includedServiceSummary: price.includedServiceSummary ?? "",
     });
+    setPriceDialogOpen(true);
   }
 
   function resetForm() {
@@ -199,6 +205,7 @@ export function ProgrammePricingPanel({
         setNotice("Price added to this programme.");
       }
       resetForm();
+      setPriceDialogOpen(false);
       await query.refetch();
     } catch (err) {
       setError(
@@ -242,6 +249,7 @@ export function ProgrammePricingPanel({
               onClick={() => {
                 resetForm();
                 setNotice(null);
+                setPriceDialogOpen(true);
               }}
             >
               <Plus className="size-4" /> Add price
@@ -282,97 +290,91 @@ export function ProgrammePricingPanel({
             </PanelEmpty>
           ) : query.loading && !query.data ? (
             <PanelEmpty>Loading prices…</PanelEmpty>
-          ) : prices.length ? (
-            <div className="overflow-x-auto rounded-xl border border-border">
-              <table className="w-full min-w-[760px] text-left text-sm">
-                <thead className="bg-background text-xs uppercase tracking-wide text-muted">
-                  <tr>
-                    <th className="px-4 py-3">Price</th>
-                    <th className="px-4 py-3">Amount</th>
-                    <th className="px-4 py-3">Billing</th>
-                    <th className="px-4 py-3">Effective</th>
-                    <th className="px-4 py-3">Version / status</th>
-                    {canManage ? <th className="px-4 py-3">Actions</th> : null}
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-border bg-white">
-                  {prices.map((price) => (
-                    <tr key={price.id} className="align-top">
-                      <td className="px-4 py-3">
-                        <p className="font-medium text-text">{price.name}</p>
-                        {price.description ? (
-                          <p className="mt-1 max-w-xs whitespace-normal text-xs text-muted">
-                            {price.description}
-                          </p>
-                        ) : null}
-                        {price.includedServiceSummary ? (
-                          <p className="mt-1 max-w-xs whitespace-normal text-xs text-muted">
-                            Includes: {price.includedServiceSummary}
-                          </p>
-                        ) : null}
-                      </td>
-                      <td className="whitespace-nowrap px-4 py-3 font-semibold text-text">
+          ) : currentPrices.length ? (
+            <div className="grid gap-3 sm:grid-cols-2">
+              {currentPrices.map((price) => (
+                <article key={price.id} className="rounded-2xl border border-border bg-surface p-5">
+                  <div className="flex items-start justify-between gap-4">
+                    <div>
+                      <div className="flex flex-wrap items-center gap-2">
+                        <h3 className="font-semibold text-text">{price.name}</h3>
+                        <Badge variant="success">Current</Badge>
+                      </div>
+                      <p className="mt-3 font-display text-3xl font-medium text-ink">
                         {money(price)}
-                      </td>
-                      <td className="px-4 py-3 text-text">
+                      </p>
+                      <p className="mt-1 text-sm capitalize text-muted">
                         {price.billingModel.replaceAll("_", " ")}
-                        {price.billingInterval
-                          ? ` · ${price.billingInterval}`
-                          : ""}
-                      </td>
-                      <td className="whitespace-nowrap px-4 py-3 text-text">
-                        {displayDate(price.effectiveStartDate)} –{" "}
-                        {displayDate(price.effectiveEndDate)}
-                      </td>
-                      <td className="px-4 py-3">
-                        <div className="flex flex-wrap gap-1.5">
-                          <Badge
-                            variant={price.active ? "success" : "secondary"}
-                          >
-                            {price.active ? "Active" : "Inactive"}
-                          </Badge>
-                          <Badge variant="secondary">
-                            v{price.versionNumber}
-                          </Badge>
-                        </div>
-                      </td>
-                      {canManage ? (
-                        <td className="px-4 py-3">
-                          <div className="flex gap-2">
-                            {price.active ? (
-                              <>
-                                <Button
-                                  type="button"
-                                  size="sm"
-                                  variant="secondary"
-                                  onClick={() => startEdit(price)}
-                                  aria-label={`Edit ${price.name}`}
-                                >
-                                  <Pencil className="size-4" /> Edit
-                                </Button>
-                                <Button
-                                  type="button"
-                                  size="sm"
-                                  variant="ghost"
-                                  onClick={() => setDeactivating(price)}
-                                >
-                                  Deactivate
-                                </Button>
-                              </>
-                            ) : null}
-                          </div>
-                        </td>
-                      ) : null}
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
+                        {price.billingInterval ? ` · ${price.billingInterval}` : ""}
+                      </p>
+                    </div>
+                    <span className="rounded-xl bg-primary-50 px-3 py-1 text-xs font-semibold text-primary-800">
+                      v{price.versionNumber}
+                    </span>
+                  </div>
+                  {price.description ? (
+                    <p className="mt-4 text-sm leading-6 text-text-secondary">{price.description}</p>
+                  ) : null}
+                  {price.includedServiceSummary ? (
+                    <p className="mt-3 border-t border-border pt-3 text-sm leading-6 text-muted">
+                      {price.includedServiceSummary}
+                    </p>
+                  ) : null}
+                  <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-border pt-3">
+                    <p className="text-xs text-muted">
+                      Effective {displayDate(price.effectiveStartDate)}
+                      {price.effectiveEndDate ? ` to ${displayDate(price.effectiveEndDate)}` : " onward"}
+                    </p>
+                    {canManage ? (
+                      <div className="flex gap-2">
+                        <Button type="button" size="sm" variant="secondary" onClick={() => startEdit(price)}>
+                          <Pencil className="size-4" /> Edit price
+                        </Button>
+                        <Button type="button" size="sm" variant="ghost" onClick={() => setDeactivating(price)}>
+                          Deactivate
+                        </Button>
+                      </div>
+                    ) : null}
+                  </div>
+                </article>
+              ))}
             </div>
           ) : (
             <PanelEmpty>
-              No prices are configured for this programme yet.
+              No current prices are configured for this programme yet.
             </PanelEmpty>
           )}
+          {priceHistory.length ? (
+            <div className="mt-5 border-t border-border pt-4">
+              <button
+                type="button"
+                aria-expanded={showHistory}
+                onClick={() => setShowHistory((visible) => !visible)}
+                className="flex w-full items-center justify-between gap-3 text-left text-sm font-semibold text-text hover:text-primary-800"
+              >
+                <span>Price history <span className="font-normal text-muted">({priceHistory.length})</span></span>
+                <span aria-hidden="true">{showHistory ? "−" : "+"}</span>
+              </button>
+              {showHistory ? (
+                <div className="mt-3 divide-y divide-border rounded-xl border border-border">
+                  {priceHistory.map((price) => (
+                    <div key={price.id} className="flex flex-wrap items-center justify-between gap-3 px-4 py-3">
+                      <div>
+                        <p className="text-sm font-medium text-text">{price.name} <span className="text-muted">· v{price.versionNumber}</span></p>
+                        <p className="mt-1 text-xs text-muted">
+                          {price.billingModel.replaceAll("_", " ")} · Effective {displayDate(price.effectiveStartDate)}
+                        </p>
+                      </div>
+                      <div className="flex items-center gap-3">
+                        <span className="text-sm font-semibold text-text">{money(price)}</span>
+                        <Badge variant="secondary">Historical</Badge>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              ) : null}
+            </div>
+          ) : null}
           {!canManage ? (
             <p className="mt-4 text-xs text-muted">
               You have view access to pricing. A billing administrator can add
@@ -382,30 +384,21 @@ export function ProgrammePricingPanel({
         </PanelBody>
       </Panel>
 
-      {canManage && (editing || notice === null) ? (
-        <Panel>
-          <PanelHeader>
-            <PanelTitle>
-              {editing ? `Update price · ${editing.name}` : "Add a price"}
-            </PanelTitle>
-            {editing ? (
-              <Button
-                type="button"
-                size="sm"
-                variant="ghost"
-                onClick={resetForm}
-              >
-                <X className="size-4" /> Cancel
-              </Button>
-            ) : null}
-          </PanelHeader>
-          <PanelBody>
-            {!editing && prices.length > 0 ? (
-              <p className="mb-4 text-xs text-muted">
-                Adding another price creates a new tier. Use Edit to publish a
-                new version of an existing active tier.
-              </p>
-            ) : null}
+      {canManage && priceDialogOpen ? (
+        <DetailModal
+          title={editing ? `Update price · ${editing.name}` : "Add a programme price"}
+          subtitle={editing ? "Saving creates a new version and keeps the previous price in history." : "Set the amount and billing schedule for this care programme."}
+          onClose={() => {
+            setPriceDialogOpen(false);
+            resetForm();
+          }}
+          className="sm:max-w-2xl"
+        >
+          {!editing && prices.length > 0 ? (
+            <p className="mb-4 rounded-xl bg-primary-50 px-4 py-3 text-sm leading-6 text-primary-900">
+              Add another pricing option, or edit a current price to create its next version.
+            </p>
+          ) : null}
             <form className="space-y-4" onSubmit={submit}>
               <div className="grid gap-4 md:grid-cols-2">
                 <div className="space-y-1.5">
@@ -538,6 +531,17 @@ export function ProgrammePricingPanel({
               ) : null}
               <div className="flex justify-end">
                 <Button
+                  type="button"
+                  variant="ghost"
+                  className="mr-2"
+                  onClick={() => {
+                    setPriceDialogOpen(false);
+                    resetForm();
+                  }}
+                >
+                  Cancel
+                </Button>
+                <Button
                   type="submit"
                   disabled={saving || !form.name.trim() || !form.amount}
                 >
@@ -550,8 +554,7 @@ export function ProgrammePricingPanel({
                 </Button>
               </div>
             </form>
-          </PanelBody>
-        </Panel>
+        </DetailModal>
       ) : null}
 
       {deactivating ? (
