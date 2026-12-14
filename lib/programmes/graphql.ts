@@ -2720,7 +2720,7 @@ export const PROGRAMME_CARE_TEAM_QUERY = gql`
   query ProgrammeCareTeam($programmeId: UUID!, $cohortId: UUID) {
     programmeCareTeam(programmeId: $programmeId, cohortId: $cohortId) {
       id role assignedUserId assignedUserDisplayName cohortId active assignedAt endedAt
-      provider { id displayName lifecycleStatus verificationStatus }
+      provider { id displayName }
     }
   }
 `;
