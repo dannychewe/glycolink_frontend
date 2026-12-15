@@ -75,7 +75,7 @@ export function ConsultantGlucoseReadingsOverview({ limit = 6, compact = false, 
     <Panel>
       <PanelHeader>
         <PanelTitle icon={Activity} count={items.length} countTone={activeAlerts > 0 ? "danger" : "neutral"}>
-          Glucose Readings
+          Latest Glucose by Patient
         </PanelTitle>
         {showViewAll ? <ViewAllLink href="/consultant/monitoring/readings" /> : null}
       </PanelHeader>

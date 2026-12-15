@@ -22,14 +22,12 @@ import {
   ViewAllLink,
 } from "@/components/ui/panel";
 import {
-  CONSULTANT_CARE_PROGRAMMES_QUERY,
-  CONSULTANT_DASHBOARD_OVERVIEW_QUERY,
   CONSULTANT_FOLLOW_UP_QUEUE_QUERY,
   type ClinicPatientCohortRow,
   type ConsultantDashboardOverview as Overview,
   type ConsultantProgrammeBrief,
 } from "@/lib/programmes/graphql";
-import { TODAYS_APPOINTMENTS_QUERY } from "@/lib/bookings/graphql";
+import { CONSULTANT_DASHBOARD_QUERY } from "@/lib/consultant/dashboard-graphql";
 import { cn } from "@/lib/utils/cn";
 import { getGraphQLErrorMessage } from "@/lib/auth/session";
 
@@ -53,6 +51,7 @@ type AppointmentItem = {
   };
 };
 type AppointmentsData = { todaysAppointments: AppointmentItem[] };
+type DashboardData = OverviewData & ProgrammesData & AppointmentsData;
 
 function formatTime(value: string) {
   const date = new Date(value);
@@ -101,21 +100,15 @@ function DashboardSkeleton() {
 
 export function ConsultantDashboard() {
   const [programmeId, setProgrammeId] = useState("");
-  const overviewQuery = useQuery<OverviewData>(
-    CONSULTANT_DASHBOARD_OVERVIEW_QUERY,
-    { fetchPolicy: "cache-and-network" },
-  );
-  const programmesQuery = useQuery<ProgrammesData>(
-    CONSULTANT_CARE_PROGRAMMES_QUERY,
-    { fetchPolicy: "cache-and-network" },
-  );
-  const appointmentsQuery = useQuery<AppointmentsData>(
-    TODAYS_APPOINTMENTS_QUERY,
-    { fetchPolicy: "cache-and-network" },
+  const dashboardQuery = useQuery<DashboardData>(
+    CONSULTANT_DASHBOARD_QUERY,
+    { errorPolicy: "all", fetchPolicy: "cache-and-network" },
   );
 
-  const programmes = programmesQuery.data?.myCareProgrammes ?? [];
-  const selectedProgrammeId = programmeId || programmes[0]?.id || "";
+  const programmes = dashboardQuery.data?.myCareProgrammes ?? [];
+  const selectedProgrammeId = programmes.some((programme) => programme.id === programmeId)
+    ? programmeId
+    : programmes[0]?.id ?? "";
   const followUpsQuery = useQuery<FollowUpsData>(
     CONSULTANT_FOLLOW_UP_QUEUE_QUERY,
     {
@@ -129,11 +122,11 @@ export function ConsultantDashboard() {
       fetchPolicy: "cache-and-network",
     },
   );
-  const overview = overviewQuery.data?.consultantDashboardOverview;
-  const appointments = appointmentsQuery.data?.todaysAppointments ?? [];
+  const overview = dashboardQuery.data?.consultantDashboardOverview;
+  const appointments = dashboardQuery.data?.todaysAppointments ?? [];
   const followUps = followUpsQuery.data?.consultantFollowUpQueue;
 
-  if (overviewQuery.loading && !overview) return <DashboardSkeleton />;
+  if (dashboardQuery.loading && !overview) return <DashboardSkeleton />;
   if (!overview) {
     return (
       <Panel>
@@ -143,7 +136,7 @@ export function ConsultantDashboard() {
           </p>
           <p role="alert" className="mt-1 text-sm">
             {getGraphQLErrorMessage(
-              overviewQuery.error,
+              dashboardQuery.error,
               "We couldn’t load your dashboard data.",
             )}
           </p>
@@ -151,7 +144,7 @@ export function ConsultantDashboard() {
             className="mt-4"
             size="sm"
             variant="secondary"
-            onClick={() => void overviewQuery.refetch()}
+            onClick={() => void dashboardQuery.refetch()}
           >
             Retry
           </Button>
@@ -162,12 +155,19 @@ export function ConsultantDashboard() {
 
   return (
     <div className="min-w-0 space-y-5 [overflow-wrap:anywhere]">
-      {overviewQuery.error ||
-      programmesQuery.error ||
-      appointmentsQuery.error ? (
+      {dashboardQuery.error &&
+      overview &&
+      dashboardQuery.data?.myCareProgrammes &&
+      dashboardQuery.data?.todaysAppointments ? (
         <div className="rounded-lg border border-warning/30 bg-warning/5 px-4 py-3 text-sm text-warning">
-          Some dashboard data did not load. The rest of your workspace is
-          available.
+          Dashboard information may be out of date. Retry to refresh it.
+          <button
+            type="button"
+            className="ml-2 font-semibold underline"
+            onClick={() => void dashboardQuery.refetch()}
+          >
+            Retry
+          </button>
         </div>
       ) : null}
 
@@ -211,20 +211,20 @@ export function ConsultantDashboard() {
           <PanelHeader>
             <PanelTitle
               icon={CalendarDays}
-              count={appointments.length}
+              count={overview.todayConsultationsCount}
               countTone="primary"
             >
               Today&apos;s consultations
             </PanelTitle>
-            <ViewAllLink href="/consultant/appointments">
-              Full schedule
+            <ViewAllLink href="/consultant/consultations">
+              Open worklist
             </ViewAllLink>
           </PanelHeader>
-          {appointmentsQuery.error ? (
+          {dashboardQuery.error && !dashboardQuery.data?.todaysAppointments ? (
             <PanelEmpty>
               <p role="alert">
                 {getGraphQLErrorMessage(
-                  appointmentsQuery.error,
+                  dashboardQuery.error,
                   "We couldn’t load today’s schedule.",
                 )}
               </p>
@@ -233,13 +233,13 @@ export function ConsultantDashboard() {
                 size="sm"
                 variant="secondary"
                 className="mt-3"
-                disabled={appointmentsQuery.loading}
-                onClick={() => void appointmentsQuery.refetch()}
+                disabled={dashboardQuery.loading}
+                onClick={() => void dashboardQuery.refetch()}
               >
                 Try again
               </Button>
             </PanelEmpty>
-          ) : appointmentsQuery.loading && appointments.length === 0 ? (
+          ) : dashboardQuery.loading && appointments.length === 0 ? (
             <div className="space-y-3 p-5">
               <div className="h-10 animate-pulse rounded bg-border/50" />
               <div className="h-10 animate-pulse rounded bg-border/50" />
@@ -253,11 +253,10 @@ export function ConsultantDashboard() {
             </PanelEmpty>
           ) : (
             <PanelList>
-              {appointments.slice(0, 5).map(({ appointment, patientName }) => (
-                <Link
+              {appointments.map(({ appointment, patientName }) => (
+                <div
                   key={appointment.id}
-                  href={`/consultant/consultations/${appointment.id}`}
-                  className="flex min-w-0 items-center gap-3 px-5 py-3.5 transition hover:bg-background"
+                  className="flex min-w-0 items-center gap-3 px-5 py-3.5"
                 >
                   <span className="w-12 shrink-0 text-sm font-semibold tabular-nums text-text">
                     {formatTime(appointment.startsAt)}
@@ -273,13 +272,13 @@ export function ConsultantDashboard() {
                   <Badge variant={statusTone(appointment.status)} className="shrink-0">
                     {label(appointment.status)}
                   </Badge>
-                </Link>
+                </div>
               ))}
             </PanelList>
           )}
-          {appointments.length > 5 ? (
+          {overview.todayConsultationsCount > appointments.length ? (
             <div className="border-t border-border px-5 py-3 text-xs text-muted">
-              Showing the next 5 of {appointments.length} consultations.
+              Showing {appointments.length} of {overview.todayConsultationsCount} consultations.
             </div>
           ) : null}
         </Panel>
@@ -313,11 +312,30 @@ export function ConsultantDashboard() {
               </select>
             ) : null}
           </PanelHeader>
-          {programmesQuery.loading && !programmesQuery.data ? (
+          {dashboardQuery.loading && !dashboardQuery.data?.myCareProgrammes ? (
             <div className="space-y-3 p-5">
               <div className="h-10 animate-pulse rounded bg-border/50" />
               <div className="h-10 animate-pulse rounded bg-border/50" />
             </div>
+          ) : dashboardQuery.error && !dashboardQuery.data?.myCareProgrammes ? (
+            <PanelEmpty>
+              <p role="alert" className="text-warning">
+                {getGraphQLErrorMessage(
+                  dashboardQuery.error,
+                  "We couldn’t load your assigned programmes.",
+                )}
+              </p>
+              <Button
+                type="button"
+                size="sm"
+                variant="secondary"
+                className="mt-3"
+                disabled={dashboardQuery.loading}
+                onClick={() => void dashboardQuery.refetch()}
+              >
+                Try again
+              </Button>
+            </PanelEmpty>
           ) : !programmes.length ? (
             <PanelEmpty>
               <p className="font-medium text-text">

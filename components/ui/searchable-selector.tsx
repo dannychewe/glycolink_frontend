@@ -22,6 +22,7 @@ export function SearchableSelector({
   emptyLabel = "No matching options",
   disabled,
   onChange,
+  onSearchChange,
 }: Readonly<{
   id: string;
   label: string;
@@ -31,6 +32,7 @@ export function SearchableSelector({
   emptyLabel?: string;
   disabled?: boolean;
   onChange: (value: string) => void;
+  onSearchChange?: (value: string) => void;
 }>) {
   const [search, setSearch] = useState("");
   const selected = options.find((option) => option.value === value) ?? null;
@@ -56,7 +58,10 @@ export function SearchableSelector({
         <Input
           id={id}
           value={search}
-          onChange={(event) => setSearch(event.target.value)}
+          onChange={(event) => {
+            setSearch(event.target.value);
+            onSearchChange?.(event.target.value);
+          }}
           placeholder={selected ? selected.label : placeholder}
           disabled={disabled}
           className="pl-9"
@@ -82,6 +87,7 @@ export function SearchableSelector({
                 onClick={() => {
                   onChange(option.value);
                   setSearch("");
+                  onSearchChange?.("");
                 }}
                 className={cn(
                   "flex w-full items-start justify-between gap-3 px-3 py-2.5 text-left text-sm transition-colors hover:bg-background disabled:pointer-events-none disabled:opacity-50",

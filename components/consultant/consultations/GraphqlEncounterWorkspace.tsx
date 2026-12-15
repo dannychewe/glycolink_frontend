@@ -28,6 +28,7 @@ import { AppointmentPCQReview } from "@/components/consultant/pcq/AppointmentPCQ
 import { EncounterLabOrders } from "@/components/consultant/labs/EncounterLabOrders";
 import { EncounterPrescriptions } from "@/components/consultant/prescriptions/EncounterPrescriptions";
 import { getGraphQLErrorMessage } from "@/features/auth/auth-context";
+import { DetailModal } from "@/components/ui/detail-modal";
 
 // ─── Types ───────────────────────────────────────────────
 
@@ -73,11 +74,15 @@ type Amendment = {
   createdAt: string;
 };
 
+function soapHasContent(note: Pick<SoapVersion, "subjective" | "objective" | "assessment" | "plan"> | null | undefined) {
+  return Boolean(note && [note.subjective, note.objective, note.assessment, note.plan].some((value) => value?.trim()));
+}
+
 type Encounter = {
   id: string;
   appointmentId: string;
-  patientId: string;
-  encounterType: string | null;
+  patientName: string;
+  encounterType: string;
   status: string;
   clinicalSummary: string | null;
   startedAt: string;
@@ -133,10 +138,12 @@ function InlineAlert({ alert, onDismiss }: { alert: AlertState; onDismiss: () =>
 function SoapTab({ encounter, onRefresh }: { encounter: Encounter; onRefresh: () => void }) {
   const [alert, setAlert] = useState<AlertState>(null);
   const [showHistory, setShowHistory] = useState(false);
+  const [formOpen, setFormOpen] = useState(false);
   const [form, setForm] = useState({ subjective: "", objective: "", assessment: "", plan: "" });
   const [saveSoap, { loading }] = useMutation(SAVE_SOAP_MUTATION);
 
   const latestVersion = encounter.soapVersions.at(-1);
+  const hasContent = Object.values(form).some((value) => value.trim().length > 0);
 
   useEffect(() => {
     if (latestVersion) {
@@ -155,6 +162,7 @@ function SoapTab({ encounter, onRefresh }: { encounter: Encounter; onRefresh: ()
     try {
       await saveSoap({ variables: { encounterId: encounter.id, data: form } });
       await onRefresh();
+      setFormOpen(false);
       setAlert({ type: "success", message: "SOAP notes saved." });
     } catch (error) {
       setAlert({ type: "error", message: getGraphQLErrorMessage(error, "Failed to save SOAP notes.") });
@@ -174,7 +182,15 @@ function SoapTab({ encounter, onRefresh }: { encounter: Encounter; onRefresh: ()
         </div>
       ) : null}
 
-      <form onSubmit={(e) => void handleSave(e)} className="space-y-4">
+      {!isFinalized ? (
+        <Button type="button" variant="primary" onClick={() => setFormOpen(true)}>
+          {latestVersion ? "Update SOAP notes" : "Add SOAP notes"}
+        </Button>
+      ) : null}
+
+      {!isFinalized && formOpen ? (
+        <DetailModal title="SOAP notes" subtitle="Record at least one section to save this version." onClose={() => setFormOpen(false)}>
+        <form onSubmit={(e) => void handleSave(e)} className="space-y-4">
         {(["subjective", "objective", "assessment", "plan"] as const).map((field) => (
           <div key={field} className="space-y-2">
             <Label htmlFor={`soap-${field}`} className="capitalize">{field}</Label>
@@ -190,11 +206,16 @@ function SoapTab({ encounter, onRefresh }: { encounter: Encounter; onRefresh: ()
         ))}
 
         {!isFinalized ? (
-          <Button type="submit" variant="primary" disabled={loading}>
+          <Button type="submit" variant="primary" disabled={loading || !hasContent}>
             {loading ? "Saving..." : `Save SOAP${latestVersion ? " (new version)" : ""}`}
           </Button>
         ) : null}
-      </form>
+        {!isFinalized && !hasContent ? (
+          <p className="text-xs text-muted">Enter at least one SOAP section before saving.</p>
+        ) : null}
+        </form>
+        </DetailModal>
+      ) : null}
 
       {encounter.soapVersions.length > 1 ? (
         <div className="border-t border-border pt-4">
@@ -226,6 +247,7 @@ function SoapTab({ encounter, onRefresh }: { encounter: Encounter; onRefresh: ()
 
 function DiagnosesTab({ encounter, onRefresh }: { encounter: Encounter; onRefresh: () => void }) {
   const [alert, setAlert] = useState<AlertState>(null);
+  const [formOpen, setFormOpen] = useState(false);
   const [form, setForm] = useState({ codeSystem: "ICD-10", code: "", description: "", isPrimary: false });
   const [addDiagnosis, { loading }] = useMutation(ADD_DIAGNOSIS_MUTATION);
   const isFinalized = encounter.status.toUpperCase() === "FINALIZED";
@@ -237,6 +259,7 @@ function DiagnosesTab({ encounter, onRefresh }: { encounter: Encounter; onRefres
       await addDiagnosis({ variables: { encounterId: encounter.id, data: { ...form, code: form.code || undefined } } });
       setForm({ codeSystem: "ICD-10", code: "", description: "", isPrimary: false });
       await onRefresh();
+      setFormOpen(false);
       setAlert({ type: "success", message: "Diagnosis added." });
     } catch (error) {
       setAlert({ type: "error", message: getGraphQLErrorMessage(error, "Failed to add diagnosis.") });
@@ -271,8 +294,11 @@ function DiagnosesTab({ encounter, onRefresh }: { encounter: Encounter; onRefres
       )}
 
       {!isFinalized ? (
-        <form onSubmit={(e) => void handleAdd(e)} className="space-y-4 rounded-lg border border-border bg-surface p-5">
-          <p className="text-sm font-semibold text-text">Add Diagnosis</p>
+        <Button type="button" variant="primary" size="sm" onClick={() => setFormOpen(true)}>Add diagnosis</Button>
+      ) : null}
+      {!isFinalized && formOpen ? (
+        <DetailModal title="Add diagnosis" onClose={() => setFormOpen(false)}>
+        <form onSubmit={(e) => void handleAdd(e)} className="space-y-4">
           <div className="grid gap-3 sm:grid-cols-2">
             <div className="space-y-2">
               <Label htmlFor="dxCodeSystem">Code system</Label>
@@ -302,6 +328,7 @@ function DiagnosesTab({ encounter, onRefresh }: { encounter: Encounter; onRefres
             {loading ? "Adding..." : "Add Diagnosis"}
           </Button>
         </form>
+        </DetailModal>
       ) : null}
     </div>
   );
@@ -311,6 +338,7 @@ function DiagnosesTab({ encounter, onRefresh }: { encounter: Encounter; onRefres
 
 function ObservationsTab({ encounter, onRefresh }: { encounter: Encounter; onRefresh: () => void }) {
   const [alert, setAlert] = useState<AlertState>(null);
+  const [formOpen, setFormOpen] = useState(false);
   const [form, setForm] = useState({ type: "BLOOD_PRESSURE", valueNumeric: "", valueText: "", unit: "mmHg" });
   const [addObservation, { loading }] = useMutation(ADD_OBSERVATION_MUTATION);
   const isFinalized = encounter.status.toUpperCase() === "FINALIZED";
@@ -334,6 +362,7 @@ function ObservationsTab({ encounter, onRefresh }: { encounter: Encounter; onRef
       });
       setForm({ type: "BLOOD_PRESSURE", valueNumeric: "", valueText: "", unit: "mmHg" });
       await onRefresh();
+      setFormOpen(false);
       setAlert({ type: "success", message: "Observation recorded." });
     } catch (error) {
       setAlert({ type: "error", message: getGraphQLErrorMessage(error, "Failed to record observation.") });
@@ -361,8 +390,11 @@ function ObservationsTab({ encounter, onRefresh }: { encounter: Encounter; onRef
       )}
 
       {!isFinalized ? (
-        <form onSubmit={(e) => void handleAdd(e)} className="space-y-4 rounded-lg border border-border bg-surface p-5">
-          <p className="text-sm font-semibold text-text">Record Observation</p>
+        <Button type="button" variant="primary" size="sm" onClick={() => setFormOpen(true)}>Record observation</Button>
+      ) : null}
+      {!isFinalized && formOpen ? (
+        <DetailModal title="Record observation" onClose={() => setFormOpen(false)}>
+        <form onSubmit={(e) => void handleAdd(e)} className="space-y-4">
           <div className="grid gap-3 sm:grid-cols-2">
             <div className="space-y-2 sm:col-span-2">
               <Label htmlFor="obsType">Type</Label>
@@ -402,6 +434,7 @@ function ObservationsTab({ encounter, onRefresh }: { encounter: Encounter; onRef
             {loading ? "Recording..." : "Record Observation"}
           </Button>
         </form>
+        </DetailModal>
       ) : null}
     </div>
   );
@@ -411,6 +444,7 @@ function ObservationsTab({ encounter, onRefresh }: { encounter: Encounter; onRef
 
 function CarePlanTab({ encounter, onRefresh }: { encounter: Encounter; onRefresh: () => void }) {
   const [alert, setAlert] = useState<AlertState>(null);
+  const [formOpen, setFormOpen] = useState(false);
   const [form, setForm] = useState({ type: "MEDICATION", description: "", targetDate: "" });
   const [createCarePlan, { loading }] = useMutation(CREATE_CARE_PLAN_MUTATION);
   const isFinalized = encounter.status.toUpperCase() === "FINALIZED";
@@ -427,6 +461,7 @@ function CarePlanTab({ encounter, onRefresh }: { encounter: Encounter; onRefresh
       });
       setForm({ type: "MEDICATION", description: "", targetDate: "" });
       await onRefresh();
+      setFormOpen(false);
       setAlert({ type: "success", message: "Care plan action added." });
     } catch (error) {
       setAlert({ type: "error", message: getGraphQLErrorMessage(error, "Failed to add care plan action.") });
@@ -461,8 +496,11 @@ function CarePlanTab({ encounter, onRefresh }: { encounter: Encounter; onRefresh
       )}
 
       {!isFinalized ? (
-        <form onSubmit={(e) => void handleAdd(e)} className="space-y-4 rounded-lg border border-border bg-surface p-5">
-          <p className="text-sm font-semibold text-text">Add Care Plan Action</p>
+        <Button type="button" variant="primary" size="sm" onClick={() => setFormOpen(true)}>Add care plan action</Button>
+      ) : null}
+      {!isFinalized && formOpen ? (
+        <DetailModal title="Add care plan action" onClose={() => setFormOpen(false)}>
+        <form onSubmit={(e) => void handleAdd(e)} className="space-y-4">
           <div className="grid gap-3 sm:grid-cols-2">
             <div className="space-y-2">
               <Label htmlFor="cpType">Type</Label>
@@ -488,6 +526,7 @@ function CarePlanTab({ encounter, onRefresh }: { encounter: Encounter; onRefresh
             {loading ? "Adding..." : "Add Action"}
           </Button>
         </form>
+        </DetailModal>
       ) : null}
     </div>
   );
@@ -497,6 +536,7 @@ function CarePlanTab({ encounter, onRefresh }: { encounter: Encounter; onRefresh
 
 function AmendmentsTab({ encounter, onRefresh }: { encounter: Encounter; onRefresh: () => void }) {
   const [alert, setAlert] = useState<AlertState>(null);
+  const [formOpen, setFormOpen] = useState(false);
   const [form, setForm] = useState({ amendmentText: "" });
   const [addAmendment, { loading }] = useMutation(ADD_AMENDMENT_MUTATION);
 
@@ -512,6 +552,7 @@ function AmendmentsTab({ encounter, onRefresh }: { encounter: Encounter; onRefre
       });
       setForm({ amendmentText: "" });
       await onRefresh();
+      setFormOpen(false);
       setAlert({ type: "success", message: "Amendment added." });
     } catch (error) {
       setAlert({ type: "error", message: getGraphQLErrorMessage(error, "Failed to add amendment.") });
@@ -541,8 +582,10 @@ function AmendmentsTab({ encounter, onRefresh }: { encounter: Encounter; onRefre
         <p className="text-sm text-muted">No amendments recorded yet.</p>
       )}
 
-      <form onSubmit={(e) => void handleAdd(e)} className="space-y-4 rounded-lg border border-border bg-surface p-5">
-        <p className="text-sm font-semibold text-text">Add Amendment</p>
+      <Button type="button" variant="primary" size="sm" onClick={() => setFormOpen(true)}>Add amendment</Button>
+      {formOpen ? (
+      <DetailModal title="Add amendment" subtitle="This correction will be appended to the finalized encounter record." onClose={() => setFormOpen(false)}>
+      <form onSubmit={(e) => void handleAdd(e)} className="space-y-4">
         <p className="text-xs text-muted">
           The amendment is recorded against the latest finalized SOAP note version.
         </p>
@@ -561,6 +604,8 @@ function AmendmentsTab({ encounter, onRefresh }: { encounter: Encounter; onRefre
           {loading ? "Saving..." : "Save Amendment"}
         </Button>
       </form>
+      </DetailModal>
+      ) : null}
     </div>
   );
 }
@@ -581,6 +626,8 @@ export function GraphqlEncounterWorkspace({ encounterId }: { encounterId: string
 
   const encounter = data?.encounter;
   const isFinalized = encounter?.status.toUpperCase() === "FINALIZED";
+  const hasSavedSoap = soapHasContent(encounter?.soapVersions.at(-1));
+  const isTelemedicine = encounter?.encounterType?.toUpperCase() === "TELEMEDICINE";
 
   async function handleFinalize() {
     setFinalizeAlert(null);
@@ -635,7 +682,7 @@ export function GraphqlEncounterWorkspace({ encounterId }: { encounterId: string
               {isFinalized ? "Finalized encounter" : `Session ${elapsed}`}
             </div>
             <p className="text-lg font-semibold">
-              Patient {encounter.patientId.slice(0, 8)}…
+              {encounter.patientName}
             </p>
             <div className="flex flex-wrap items-center gap-2">
               <span className="rounded-full bg-white/15 px-2.5 py-0.5 text-xs">
@@ -654,25 +701,30 @@ export function GraphqlEncounterWorkspace({ encounterId }: { encounterId: string
 
           {!isFinalized ? (
             <div className="flex shrink-0 flex-col items-start gap-2 sm:items-end">
-              <Button
-                href={`/consultant/appointments/${encounter.appointmentId}/video`}
-                variant="primary"
-                size="sm"
-                className="bg-white text-ink hover:bg-white/90"
-              >
-                <Video className="size-4" />
-                Join video consultation
-              </Button>
+              {isTelemedicine ? (
+                <Button
+                  href={`/consultant/appointments/${encounter.appointmentId}/video`}
+                  variant="primary"
+                  size="sm"
+                  className="bg-white text-ink hover:bg-white/90"
+                >
+                  <Video className="size-4" />
+                  Join video consultation
+                </Button>
+              ) : null}
               <Button
                 type="button"
                 variant="secondary"
                 size="sm"
-                disabled={finalizing}
+                disabled={finalizing || !hasSavedSoap}
                 onClick={() => void handleFinalize()}
                 className="bg-white/20 border-white/30 text-white hover:bg-white/30"
               >
                 {finalizing ? "Finalizing..." : "Finalize Encounter"}
               </Button>
+              {!hasSavedSoap ? (
+                <span className="max-w-56 text-right text-xs text-white/70">Save at least one SOAP section before finalizing.</span>
+              ) : null}
             </div>
           ) : (
             <div className="flex shrink-0 items-center gap-2 rounded-xl bg-white/15 px-3 py-2 text-sm">

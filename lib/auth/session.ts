@@ -31,6 +31,20 @@ type RefreshTokensResponse = {
   }>;
 };
 
+function isInvalidRefreshCredential(payload: RefreshTokensResponse) {
+  return (
+    payload.errors?.some((error) => {
+      const code = error.extensions?.code?.toUpperCase() ?? "";
+      const message = error.message?.toLowerCase() ?? "";
+
+      return (
+        code.includes("TOKEN") &&
+        (code.includes("INVALID") || code.includes("EXPIRED") || code.includes("REVOKED"))
+      ) || /invalid refresh token|refresh token (is )?expired|refresh token.*(invalid|revoked)|session.*(revoked|expired|not found)/i.test(message);
+    }) ?? false
+  );
+}
+
 let refreshPromise: Promise<AuthTokens | null> | null = null;
 
 export function getGraphqlEndpoint() {
@@ -123,6 +137,17 @@ async function requestTokenRefresh() {
       }),
     });
 
+    // A temporary API outage does not mean the refresh credential is invalid.
+    // Keep it so the next authenticated request can retry the refresh.
+    if (response.status >= 500 || response.status === 429) {
+      throw new Error("Session refresh is temporarily unavailable.");
+    }
+
+    if (!response.ok) {
+      clearCachedCredentials();
+      return null;
+    }
+
     const payload = (await response.json()) as RefreshTokensResponse;
     const nextTokens = payload.data?.refreshToken;
 
@@ -131,9 +156,17 @@ async function requestTokenRefresh() {
       return null;
     }
 
-    if (!response.ok || !nextTokens || (payload.errors?.length ?? 0) > 0) {
-      clearCachedCredentials();
-      return null;
+    if (payload.errors?.length) {
+      if (isInvalidRefreshCredential(payload)) {
+        clearCachedCredentials();
+        return null;
+      }
+
+      throw new Error("Session refresh failed temporarily.");
+    }
+
+    if (!nextTokens) {
+      throw new Error("Session refresh returned no tokens.");
     }
 
     setStoredTokens({
@@ -146,11 +179,11 @@ async function requestTokenRefresh() {
       refreshToken: nextTokens.refreshToken,
       refreshExpiresIn: nextTokens.refreshExpiresIn ?? null,
     };
-  } catch {
-    if (revision === getCredentialRevision() && getRefreshToken() === refreshToken) {
-      clearCachedCredentials();
-    }
-    return null;
+  } catch (error) {
+    // Fetch failures and unreadable server responses are transient failures.
+    // Leave the current credentials intact; Apollo surfaces the error and a
+    // later request can try again. Invalid credentials are cleared above.
+    throw error;
   }
 }
 

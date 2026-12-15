@@ -78,6 +78,33 @@ export const MY_APPOINTMENTS_QUERY = gql`
   }
 `;
 
+export const CONSULTANT_APPOINTMENTS_PAGE_QUERY = gql`
+  query ConsultantAppointmentsPage($view: String!, $page: Int, $limit: Int) {
+    consultantAppointmentsPage(view: $view, page: $page, limit: $limit) {
+      items {
+        id
+        patientId
+        patientName
+        providerId
+        providerName
+        organizationId
+        consultationType
+        source
+        startsAt
+        endsAt
+        status
+        cancelReason
+        cancelledAt
+        completedAt
+        rescheduledFromAppointmentId
+      }
+      total
+      page
+      limit
+    }
+  }
+`;
+
 export const PENDING_ACTIONS_QUERY = gql`
   query PatientPendingActions($appointmentId: UUID) {
     pendingActions(appointmentId: $appointmentId) {

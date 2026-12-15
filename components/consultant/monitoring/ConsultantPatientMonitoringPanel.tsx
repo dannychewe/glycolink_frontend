@@ -863,20 +863,18 @@ export function ConsultantPatientMonitoringPanel({
             <p className="mt-1 text-sm tabular-nums text-muted">
               {activeThreshold
                 ? `${num(activeThreshold.glucoseLow)} – ${num(activeThreshold.glucoseHigh)} ${unit ?? ""}`
-                : "Not configured"}
+                : `Default range: 3.9 – 10.0 ${unit ?? GLUCOSE_UNIT}`}
             </p>
           </div>
-          {hasAnyData ? (
-            <Button
-              type="button"
-              variant="secondary"
-              size="sm"
-              onClick={() => setEditingThreshold(true)}
-            >
-              <SlidersHorizontal className="size-4" />
-              {activeThreshold ? "Edit threshold" : "Set threshold"}
-            </Button>
-          ) : null}
+          <Button
+            type="button"
+            variant="secondary"
+            size="sm"
+            onClick={() => setEditingThreshold(true)}
+          >
+            <SlidersHorizontal className="size-4" />
+            {activeThreshold ? "Edit threshold" : "Set threshold"}
+          </Button>
         </div>
       </div>
 

@@ -142,7 +142,8 @@ export function ProgrammePricingPanel({
       description: price.description ?? "",
       currency: price.currency,
       amount: String(price.amount),
-      billingModel: price.billingModel,
+      // The API exposes enum values in uppercase; form options use stored lowercase values.
+      billingModel: price.billingModel.toLowerCase(),
       billingInterval: price.billingInterval ?? "",
       effectiveStartDate: price.effectiveStartDate.slice(0, 10),
       effectiveEndDate: price.effectiveEndDate?.slice(0, 10) ?? "",
@@ -298,13 +299,13 @@ export function ProgrammePricingPanel({
                     <div>
                       <div className="flex flex-wrap items-center gap-2">
                         <h3 className="font-semibold text-text">{price.name}</h3>
-                        <Badge variant="success">Current</Badge>
+                        <Badge variant="success">Active</Badge>
                       </div>
                       <p className="mt-3 font-display text-3xl font-medium text-ink">
                         {money(price)}
                       </p>
                       <p className="mt-1 text-sm capitalize text-muted">
-                        {price.billingModel.replaceAll("_", " ")}
+                        {price.billingModel.replaceAll("_", " ").toLowerCase()}
                         {price.billingInterval ? ` · ${price.billingInterval}` : ""}
                       </p>
                     </div>
@@ -341,7 +342,7 @@ export function ProgrammePricingPanel({
             </div>
           ) : (
             <PanelEmpty>
-              No current prices are configured for this programme yet.
+              No active prices are configured for this programme yet.
             </PanelEmpty>
           )}
           {priceHistory.length ? (
@@ -362,7 +363,7 @@ export function ProgrammePricingPanel({
                       <div>
                         <p className="text-sm font-medium text-text">{price.name} <span className="text-muted">· v{price.versionNumber}</span></p>
                         <p className="mt-1 text-xs text-muted">
-                          {price.billingModel.replaceAll("_", " ")} · Effective {displayDate(price.effectiveStartDate)}
+                          {price.billingModel.replaceAll("_", " ").toLowerCase()} · Effective {displayDate(price.effectiveStartDate)}
                         </p>
                       </div>
                       <div className="flex items-center gap-3">

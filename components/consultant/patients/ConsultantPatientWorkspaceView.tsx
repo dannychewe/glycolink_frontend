@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { useRouter } from "next/navigation";
 import { useUrlState } from "@/lib/use-url-state";
 import { useQuery } from "@apollo/client";
 import {
@@ -28,7 +29,6 @@ import { DetailModal } from "@/components/ui/detail-modal";
 import { WorkspaceTabs } from "@/components/ui/workspace-tabs";
 import { PatientPcqAssignment } from "@/components/consultant/pcq/PatientPcqAssignment";
 import { PatientCarePlanRegistry } from "@/components/consultant/patients/PatientCarePlanRegistry";
-import { ConsultantPatientMonitoringPanel } from "@/components/consultant/monitoring/ConsultantPatientMonitoringPanel";
 import { PatientProgrammeContinuityPanel } from "@/components/consultant/programmes/PatientProgrammeContinuityPanel";
 import { PatientAppointmentsTab } from "@/components/consultant/patients/PatientAppointmentsTab";
 import { PatientEncountersTab } from "@/components/consultant/patients/PatientEncountersTab";
@@ -506,11 +506,11 @@ function OverviewTab({
 export function ConsultantPatientWorkspaceView({
   patientId,
 }: Readonly<{ patientId: string }>) {
+  const router = useRouter();
   const [activeTab, setActiveTab] = useUrlState("tab", "overview", [
     "overview",
     "programmes",
     "care",
-    "monitoring",
     "appointments",
     "encounters",
     "prescriptions",
@@ -563,6 +563,13 @@ export function ConsultantPatientWorkspaceView({
   }
 
   const { patient, conversation } = ws;
+  function navigateFromOverview(tab: string) {
+    if (tab === "monitoring") {
+      router.push(`/consultant/patients/${patientId}/monitoring`);
+      return;
+    }
+    setActiveTab(tab);
+  }
 
   return (
     <div className="min-w-0 space-y-4">
@@ -628,7 +635,6 @@ export function ConsultantPatientWorkspaceView({
             label: "Care Plans",
             count: ws.ongoingCarePlans.length,
           },
-          { key: "monitoring", label: "Monitoring" },
           {
             key: "appointments",
             label: "Appointments",
@@ -664,7 +670,7 @@ export function ConsultantPatientWorkspaceView({
         aria-labelledby="patient-workspace-tab-overview"
         hidden={activeTab !== "overview"}
       >
-        <OverviewTab ws={ws} onNavigate={setActiveTab} />
+        <OverviewTab ws={ws} onNavigate={navigateFromOverview} />
       </section>
 
       {/* ── Programmes tab ── */}
@@ -675,16 +681,6 @@ export function ConsultantPatientWorkspaceView({
         hidden={activeTab !== "programmes"}
       >
         <PatientProgrammeContinuityPanel patientId={patientId} />
-      </section>
-
-      {/* ── Monitoring tab ── */}
-      <section
-        role="tabpanel"
-        id="patient-workspace-panel-monitoring"
-        aria-labelledby="patient-workspace-tab-monitoring"
-        hidden={activeTab !== "monitoring"}
-      >
-        <ConsultantPatientMonitoringPanel patientId={patientId} />
       </section>
 
       {/* ── Appointments tab ── */}

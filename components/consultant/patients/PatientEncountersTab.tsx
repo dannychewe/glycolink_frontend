@@ -117,50 +117,51 @@ function EncounterCard({
 
   return (
     <div className="border border-border">
-      <button
-        type="button"
-        className="flex w-full items-start gap-3 p-4 text-left transition-colors hover:bg-primary/5"
-        onClick={() => setExpanded(!expanded)}
-        aria-expanded={expanded}
-      >
-        {expanded ? (
-          <ChevronDown className="mt-0.5 size-4 shrink-0 text-muted" />
-        ) : (
-          <ChevronRight className="mt-0.5 size-4 shrink-0 text-muted" />
-        )}
-        <div className="min-w-0 flex-1">
-          <div className="flex flex-wrap items-center gap-2">
-            <span className="text-sm font-semibold text-ink">
-              {titleCase(encounter.encounterType)}
-            </span>
-            <Badge
-              className="rounded-md tracking-normal"
-              variant={statusVariant(encounter.status)}
-            >
-              {titleCase(encounter.status)}
-            </Badge>
-            {primaryDiagnosis ? (
-              <span className="text-xs text-muted">
-                {primaryDiagnosis.description}
+      <div className="flex items-start gap-3 p-4">
+        <button
+          type="button"
+          className="flex min-w-0 flex-1 items-start gap-3 text-left"
+          onClick={() => setExpanded(!expanded)}
+          aria-expanded={expanded}
+        >
+          {expanded ? (
+            <ChevronDown className="mt-0.5 size-4 shrink-0 text-muted" />
+          ) : (
+            <ChevronRight className="mt-0.5 size-4 shrink-0 text-muted" />
+          )}
+          <div className="min-w-0 flex-1">
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="text-sm font-semibold text-ink">
+                {titleCase(encounter.encounterType)}
               </span>
-            ) : null}
+              <Badge
+                className="rounded-md tracking-normal"
+                variant={statusVariant(encounter.status)}
+              >
+                {titleCase(encounter.status)}
+              </Badge>
+              {primaryDiagnosis ? (
+                <span className="text-xs text-muted">
+                  {primaryDiagnosis.description}
+                </span>
+              ) : null}
+            </div>
+            <p className="mt-1 text-xs text-muted">
+              {formatDateTime(encounter.startedAt)}
+              {encounter.endedAt
+                ? ` — ${formatDateTime(encounter.endedAt)}`
+                : ""}
+            </p>
           </div>
-          <p className="mt-1 text-xs text-muted">
-            {formatDateTime(encounter.startedAt)}
-            {encounter.endedAt
-              ? ` — ${formatDateTime(encounter.endedAt)}`
-              : ""}
-          </p>
-        </div>
+        </button>
         <Button
-          href={`/consultant/consultations/${encounter.appointmentId}/summary`}
+          href={`/consultant/consultations/${encounter.id}/summary`}
           variant="secondary"
           size="sm"
-          onClick={(e) => e.stopPropagation()}
         >
           View
         </Button>
-      </button>
+      </div>
 
       {expanded ? (
         <div className="space-y-4 border-t border-border px-4 py-4">

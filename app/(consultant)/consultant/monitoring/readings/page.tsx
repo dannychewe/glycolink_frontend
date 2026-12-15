@@ -7,8 +7,8 @@ export default function ConsultantMonitoringReadingsPage() {
     <Container className="space-y-6 py-2">
       <PageHeader
         eyebrow="Patient monitoring"
-        title="Glucose readings"
-        description="Review latest glucose logs across patients and open the patient record for the full log."
+        title="Latest glucose by patient"
+        description="Review each patient’s latest glucose reading. Open a patient record to see their full reading history."
         breadcrumbs={[
           { label: "Monitoring", href: "/consultant/monitoring" },
           { label: "Readings" },

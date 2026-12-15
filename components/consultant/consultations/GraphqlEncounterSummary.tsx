@@ -57,7 +57,7 @@ export function GraphqlEncounterSummary({ encounterId }: { encounterId: string }
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div className="space-y-1">
             <h1 className="text-2xl font-semibold text-text sm:text-3xl">
-              Patient {encounter.patientId.slice(0, 8)}…
+              {encounter.patientName}
             </h1>
             <p className="text-sm text-muted">{formatDate(encounter.startedAt)}</p>
           </div>

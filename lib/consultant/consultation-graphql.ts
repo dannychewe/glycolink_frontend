@@ -16,12 +16,34 @@ export const MY_ENCOUNTERS_QUERY = gql`
   }
 `;
 
+export const CONSULTANT_CONSULTATION_WORKLIST_QUERY = gql`
+  query ConsultantConsultationWorklist($view: String!, $page: Int, $limit: Int) {
+    consultantConsultationWorklist(view: $view, page: $page, limit: $limit) {
+      items {
+        appointmentId
+        encounterId
+        patientName
+        startsAt
+        consultationType
+        appointmentStatus
+        encounterType
+        encounterStatus
+        encounterStartedAt
+        encounterFinalizedAt
+      }
+      total
+      page
+      limit
+    }
+  }
+`;
+
 export const ENCOUNTER_QUERY = gql`
   query ConsultantEncounter($id: UUID!) {
     encounter(id: $id) {
       id
       appointmentId
-      patientId
+      patientName
       providerId
       encounterType
       status

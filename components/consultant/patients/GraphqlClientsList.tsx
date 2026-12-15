@@ -16,7 +16,9 @@ import {
 } from "lucide-react";
 import {
   CONSULTANT_CLIENTS_QUERY,
+  CONSULTANT_CLIENTS_PAGE_QUERY,
   INVITE_PATIENT_MUTATION,
+  RESEND_PATIENT_INVITE_MUTATION,
   mapInviteError,
 } from "@/lib/consultant/clients-graphql";
 import { Badge } from "@/components/ui/badge";
@@ -61,15 +63,6 @@ function formatDate(value: string | null) {
         day: "numeric",
         year: "numeric",
       });
-}
-
-function needsAttention(client: ConsultantClient) {
-  return Boolean(
-    client.latestAlertSeverity ||
-    client.unreadMessageCount ||
-    client.pendingPcqCount ||
-    client.pendingLabReviewCount,
-  );
 }
 
 function pendingInvite(client: ConsultantClient) {
@@ -129,7 +122,6 @@ function InviteModal({ onClose }: { onClose: () => void }) {
   const [invited, setInvited] = useState<{
     fullName: string;
     email: string;
-    debugSetupToken: string | null;
   } | null>(null);
   const [form, setForm] = useState({
     email: "",
@@ -151,14 +143,13 @@ function InviteModal({ onClose }: { onClose: () => void }) {
           phone: form.phone.trim() || undefined,
           note: form.note.trim() || undefined,
         },
-        refetchQueries: [CONSULTANT_CLIENTS_QUERY],
+        refetchQueries: [CONSULTANT_CLIENTS_QUERY, CONSULTANT_CLIENTS_PAGE_QUERY],
       });
       const payload = result.data?.invitePatient;
       setInvited({
         fullName:
           payload?.patientProfile?.fullName ?? (form.fullName || form.email),
         email: payload?.patientProfile?.email ?? form.email,
-        debugSetupToken: payload?.setupToken ?? null,
       });
       setForm({ email: "", fullName: "", phone: "", note: "" });
     } catch (error) {
@@ -216,18 +207,6 @@ function InviteModal({ onClose }: { onClose: () => void }) {
             {invited.fullName} ({invited.email}) will receive setup instructions
             by email.
           </p>
-          {invited.debugSetupToken ? (
-            <div className="space-y-2 border-t border-border pt-4 text-xs">
-              <p className="text-muted">Debug setup token</p>
-              <p className="break-all font-mono">{invited.debugSetupToken}</p>
-              <Link
-                className="text-primary underline"
-                href={`/accept-patient-invite?token=${encodeURIComponent(invited.debugSetupToken)}`}
-              >
-                Open debug invite link
-              </Link>
-            </div>
-          ) : null}
         </div>
       ) : (
         <form
@@ -292,11 +271,24 @@ function InviteModal({ onClose }: { onClose: () => void }) {
 }
 
 function ClientRow({ client }: { client: ConsultantClient }) {
+  const [resendInvite, resendState] = useMutation(RESEND_PATIENT_INVITE_MUTATION);
+  const [inviteFeedback, setInviteFeedback] = useState<AlertState>(null);
   const invited = pendingInvite(client);
   const name =
     client.patientName ??
     client.email ??
     `Patient ${client.patientId.slice(0, 8)}`;
+
+  async function handleResendInvite() {
+    if (!client.inviteId || resendState.loading) return;
+    setInviteFeedback(null);
+    try {
+      await resendInvite({ variables: { inviteId: client.inviteId } });
+      setInviteFeedback({ type: "success", message: "Invitation resent." });
+    } catch (error) {
+      setInviteFeedback({ type: "error", message: mapInviteError(error) });
+    }
+  }
 
   return (
     <li className="space-y-4 border-b border-border px-4 py-4 last:border-b-0 sm:px-5">
@@ -315,7 +307,13 @@ function ClientRow({ client }: { client: ConsultantClient }) {
             {client.inviteStatus === "INVITED" ? "Invite pending" : client.inviteStatus === "REJECTED" ? "Invite declined" : client.profileComplete ? "Complete" : "Pending setup"}
           </Badge>
           {invited ? (
-            <Button type="button" variant="secondary" size="sm" disabled title="Patient details are available after the invitation is accepted">View details</Button>
+            <>
+              <Button type="button" variant="secondary" size="sm" disabled title="Patient details are available after the invitation is accepted">View details</Button>
+              <Button type="button" variant="secondary" size="sm" disabled={!client.inviteId || resendState.loading} onClick={() => void handleResendInvite()}>
+                <RefreshCw className={cn("size-4", resendState.loading && "animate-spin")} />
+                Resend invite
+              </Button>
+            </>
           ) : (
             <Button href={`/consultant/patients/${client.patientId}`} variant="secondary" size="sm" aria-label={`View details for ${name}`}>View details</Button>
           )}
@@ -325,8 +323,9 @@ function ClientRow({ client }: { client: ConsultantClient }) {
         <div><dt className="text-muted">Diabetes type</dt><dd className="mt-1 text-text">{formatDiabetesType(client.diabetesType)}</dd></div>
         <div><dt className="text-muted">Next appointment</dt><dd className="mt-1 tabular-nums text-text">{formatDate(client.nextAppointmentAt)}</dd></div>
         <div><dt className="text-muted">Last appointment</dt><dd className="mt-1 tabular-nums text-text">{formatDate(client.lastAppointmentAt)}</dd></div>
-        {needsAttention(client) ? <div><dt className="text-muted">Needs attention</dt><dd className="mt-1 text-warning">{[client.latestAlertSeverity ? "Alert" : null, client.unreadMessageCount ? `${client.unreadMessageCount} unread` : null, client.pendingPcqCount ? `${client.pendingPcqCount} questionnaire` : null, client.pendingLabReviewCount ? `${client.pendingLabReviewCount} lab review` : null].filter(Boolean).join(" · ")}</dd></div> : null}
+        {client.latestAlertSeverity || client.unreadMessageCount || client.pendingPcqCount || client.pendingLabReviewCount ? <div><dt className="text-muted">Needs attention</dt><dd className="mt-1 text-warning">{[client.latestAlertSeverity ? "Alert" : null, client.unreadMessageCount ? `${client.unreadMessageCount} unread` : null, client.pendingPcqCount ? `${client.pendingPcqCount} questionnaire` : null, client.pendingLabReviewCount ? `${client.pendingLabReviewCount} lab review` : null].filter(Boolean).join(" · ")}</dd></div> : null}
       </dl>
+      {inviteFeedback ? <div className="mt-3"><InlineAlert alert={inviteFeedback} onDismiss={() => setInviteFeedback(null)} /></div> : null}
     </li>
   );
 }
@@ -335,72 +334,41 @@ export function GraphqlClientsList() {
   const [debouncedSearch, setDebouncedSearch] = useState("");
   const [filter, setFilter] = useState<PatientFilter>("all");
   const [sort, setSort] = useState("name");
-  const [page, setPage] = useState(1);
+  const [page, setPage] = useState(0);
+  const pageSize = 25;
   const [showInvite, setShowInvite] = useState(false);
   useEffect(() => {
     const timer = setTimeout(() => {
       setDebouncedSearch(search.trim());
-      setPage(1);
+      setPage(0);
     }, 400);
     return () => clearTimeout(timer);
   }, [search]);
-  const query = useQuery<{ consultantClients: ConsultantClient[] }>(
-    CONSULTANT_CLIENTS_QUERY,
-    {
-      variables: { limit: 50, search: debouncedSearch || undefined },
-      fetchPolicy: "cache-and-network",
-      notifyOnNetworkStatusChange: true,
+  const query = useQuery<{
+    consultantClientsPage: { items: ConsultantClient[]; total: number };
+  }>(CONSULTANT_CLIENTS_PAGE_QUERY, {
+    variables: {
+      limit: pageSize + 1,
+      offset: page * pageSize,
+      search: debouncedSearch || undefined,
+      filter,
+      sort,
     },
-  );
-  const clients = query.data?.consultantClients ?? [];
-  const filtered = clients
-    .filter(
-      (client) =>
-        filter === "all" ||
-        (filter === "attention"
-          ? needsAttention(client)
-          : filter === "invites"
-            ? pendingInvite(client)
-            : !client.profileComplete && !pendingInvite(client)),
-    )
-    .sort((left, right) => {
-      if (sort === "next")
-        return (
-          (left.nextAppointmentAt ?? "9999").localeCompare(
-            right.nextAppointmentAt ?? "9999",
-          ) ||
-          (left.patientName ?? left.email ?? "").localeCompare(
-            right.patientName ?? right.email ?? "",
-          )
-        );
-      return (left.patientName ?? left.email ?? "").localeCompare(
-        right.patientName ?? right.email ?? "",
-      );
-    });
-  const tabs: { key: PatientFilter; label: string; count: number }[] = [
-    { key: "all", label: "All", count: clients.length },
-    {
-      key: "attention",
-      label: "Needs attention",
-      count: clients.filter(needsAttention).length,
-    },
-    {
-      key: "setup",
-      label: "Pending setup",
-      count: clients.filter(
-        (client) => !client.profileComplete && !pendingInvite(client),
-      ).length,
-    },
-    {
-      key: "invites",
-      label: "Invitations",
-      count: clients.filter(pendingInvite).length,
-    },
+    fetchPolicy: "cache-and-network",
+    notifyOnNetworkStatusChange: true,
+  });
+  const pageResult = query.data?.consultantClientsPage;
+  const clients = pageResult?.items ?? [];
+  const visible = clients.slice(0, pageSize);
+  const hasMore = clients.length > pageSize;
+  const total = pageResult?.total ?? 0;
+  const pageCount = Math.max(1, Math.ceil(total / pageSize));
+  const tabs: { key: PatientFilter; label: string }[] = [
+    { key: "all", label: "All" },
+    { key: "attention", label: "Needs attention" },
+    { key: "setup", label: "Pending setup" },
+    { key: "invites", label: "Invitations" },
   ];
-  const pages = Math.max(1, Math.ceil(filtered.length / 25));
-  const currentPage = Math.min(page, pages);
-  const offset = (currentPage - 1) * 25;
-  const visible = filtered.slice(offset, offset + 25);
 
   return (
     <div className="min-w-0 space-y-4">
@@ -430,7 +398,7 @@ export function GraphqlClientsList() {
         value={filter}
         onChange={(value) => {
           setFilter(value);
-          setPage(1);
+          setPage(0);
         }}
         tabs={tabs}
       />
@@ -452,23 +420,13 @@ export function GraphqlClientsList() {
           value={sort}
           onChange={(event) => {
             setSort(event.target.value);
-            setPage(1);
+            setPage(0);
           }}
           options={[
             { value: "name", label: "Name: A to Z" },
             { value: "next", label: "Next appointment" },
           ]}
         />
-        {clients.some((client) => client.latestAlertSeverity) ? (
-          <Button
-            href="/consultant/monitoring/alerts"
-            size="sm"
-            variant="ghost"
-          >
-            <AlertCircle className="size-4 text-danger" />
-            Review alerts
-          </Button>
-        ) : null}
       </div>
       {tabs.map((tab) => (
         <section
@@ -509,7 +467,7 @@ export function GraphqlClientsList() {
                 <p className="border-y border-border py-12 text-center text-sm text-muted">
                   {search || filter !== "all"
                     ? "No patients match these filters."
-                    : "No patients yet."}
+                    : "No patients yet. Invite a patient to get started."}
                 </p>
               ) : (
                 <div role="region" aria-label="Patients" className="border-y border-border bg-surface">
@@ -521,11 +479,11 @@ export function GraphqlClientsList() {
               {!query.error && query.data ? (
                 <footer className="flex flex-wrap items-center justify-between gap-3 py-3">
                   <p className="text-xs text-muted">
-                    {filtered.length
-                      ? `${offset + 1}-${Math.min(offset + 25, filtered.length)} of ${filtered.length} loaded patients`
+                    {total
+                      ? `${page * pageSize + 1}-${page * pageSize + visible.length} of ${total} patients`
                       : "0 patients"}
                   </p>
-                  {pages > 1 ? (
+                  {pageCount > 1 ? (
                     <div className="flex items-center gap-3">
                       <Button
                         type="button"
@@ -533,13 +491,13 @@ export function GraphqlClientsList() {
                         variant="ghost"
                         title="Previous page"
                         aria-label="Previous page"
-                        disabled={currentPage === 1}
-                        onClick={() => setPage(currentPage - 1)}
+                        disabled={page === 0}
+                        onClick={() => setPage((value) => Math.max(0, value - 1))}
                       >
                         <ChevronLeft className="size-4" />
                       </Button>
                       <span className="text-xs tabular-nums text-muted">
-                        Page {currentPage} of {pages}
+                        Page {page + 1} of {pageCount}
                       </span>
                       <Button
                         type="button"
@@ -547,8 +505,8 @@ export function GraphqlClientsList() {
                         variant="ghost"
                         title="Next page"
                         aria-label="Next page"
-                        disabled={currentPage === pages}
-                        onClick={() => setPage(currentPage + 1)}
+                        disabled={!hasMore}
+                        onClick={() => setPage((value) => value + 1)}
                       >
                         <ChevronRight className="size-4" />
                       </Button>

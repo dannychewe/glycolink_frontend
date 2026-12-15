@@ -1,11 +1,14 @@
 import { gql } from "@apollo/client";
 
 export const MESSAGE_THREADS_QUERY = gql`
-  query ConsultantMessageThreads($limit: Int, $includeArchived: Boolean, $unreadOnly: Boolean) {
+  query ConsultantMessageThreads($limit: Int, $includeArchived: Boolean, $unreadOnly: Boolean, $search: String, $status: String, $offset: Int) {
     messageThreads(
       limit: $limit
       includeArchived: $includeArchived
       unreadOnly: $unreadOnly
+      search: $search
+      status: $status
+      offset: $offset
       participantRole: "provider"
     ) {
       id
@@ -24,6 +27,35 @@ export const MESSAGE_THREADS_QUERY = gql`
         sequenceNumber
         senderUserId
         senderName
+        senderIsPatient
+        body
+        priority
+        sentAt
+      }
+    }
+  }
+`;
+
+export const CONVERSATION_THREAD_QUERY = gql`
+  query ConsultantConversationThread($conversationId: UUID!) {
+    conversationThread(conversationId: $conversationId) {
+      id
+      patientId
+      appointmentId
+      encounterId
+      status
+      patientName
+      unreadCount
+      unreadMessageCount
+      unreadThread
+      lastMessageAt
+      updatedAt
+      lastMessage {
+        id
+        sequenceNumber
+        senderUserId
+        senderName
+        senderIsPatient
         body
         priority
         sentAt
@@ -40,6 +72,7 @@ export const CONVERSATION_MESSAGES_QUERY = gql`
       sequenceNumber
       senderUserId
       senderName
+      senderIsPatient
       patientName
       body
       priority

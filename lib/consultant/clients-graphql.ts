@@ -24,6 +24,32 @@ export const CONSULTANT_CLIENTS_QUERY = gql`
   }
 `;
 
+export const CONSULTANT_CLIENTS_PAGE_QUERY = gql`
+  query ConsultantClientsPage($limit: Int, $offset: Int, $search: String, $filter: String, $sort: String) {
+    consultantClientsPage(limit: $limit, offset: $offset, search: $search, filter: $filter, sort: $sort) {
+      total
+      items {
+        patientId
+        patientName
+        email
+        phone
+        diabetesType
+        onboardingStatus
+        profileComplete
+        lastAppointmentAt
+        nextAppointmentAt
+        activeConversationId
+        unreadMessageCount
+        pendingPcqCount
+        pendingLabReviewCount
+        latestAlertSeverity
+        inviteId
+        inviteStatus
+      }
+    }
+  }
+`;
+
 export const INVITE_PATIENT_MUTATION = gql`
   mutation ConsultantInvitePatient(
     $email: String!
@@ -40,7 +66,6 @@ export const INVITE_PATIENT_MUTATION = gql`
       activeConversationId
       inviteId
       inviteStatus
-      setupToken
       patientProfile {
         id
         fullName

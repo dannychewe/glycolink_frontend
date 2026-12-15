@@ -48,7 +48,7 @@ export const consultantMainNavigation: ConsultantNavigationItem[] = [
     icon: "monitoring",
   },
   {
-    label: "Care Team Messages",
+    label: "Patient Messages",
     href: "/consultant/messages",
     icon: "messages",
   },

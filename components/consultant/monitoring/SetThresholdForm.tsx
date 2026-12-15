@@ -1,12 +1,18 @@
 "use client";
 
 import Link from "next/link";
-import { useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useForm } from "react-hook-form";
 import { useMutation, useQuery } from "@apollo/client";
 import { CheckCircle2 } from "lucide-react";
-import { SET_THRESHOLD_MUTATION, type SetThresholdVariables } from "@/lib/monitoring/graphql";
+import {
+  CONSULTANT_PATIENT_MONITORING_QUERY,
+  SET_THRESHOLD_MUTATION,
+  type ConsultantPatientMonitoring,
+  type SetThresholdVariables,
+} from "@/lib/monitoring/graphql";
 import { CONSULTANT_CLIENTS_QUERY } from "@/lib/consultant/clients-graphql";
+import { getGraphQLErrorMessage } from "@/lib/auth/session";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -27,16 +33,26 @@ type ConsultantClient = {
 
 export function SetThresholdForm() {
   const [succeeded, setSucceeded] = useState(false);
+  const [patientSearch, setPatientSearch] = useState("");
+  const [debouncedSearch, setDebouncedSearch] = useState("");
+  const [selectedClient, setSelectedClient] = useState<ConsultantClient | null>(null);
+  useEffect(() => {
+    const timeout = window.setTimeout(() => setDebouncedSearch(patientSearch), 250);
+    return () => window.clearTimeout(timeout);
+  }, [patientSearch]);
   const [setThreshold, { loading, error }] = useMutation<unknown, SetThresholdVariables>(SET_THRESHOLD_MUTATION);
 
-  const { data: clientsData, loading: clientsLoading } = useQuery<{
+  const { data: clientsData, loading: clientsLoading, error: clientsError, refetch: refetchClients } = useQuery<{
     consultantClients: ConsultantClient[];
   }>(CONSULTANT_CLIENTS_QUERY, {
-    variables: { limit: 100 },
+    variables: { limit: 100, search: debouncedSearch.trim() || undefined },
     fetchPolicy: "cache-first",
   });
 
-  const clients = clientsData?.consultantClients ?? [];
+  const clients = useMemo(
+    () => clientsData?.consultantClients ?? [],
+    [clientsData?.consultantClients],
+  );
 
   const {
     register,
@@ -55,11 +71,35 @@ export function SetThresholdForm() {
 
   const patientId = watch("patientId");
   const glucoseLow = watch("glucoseLow");
-  const patientOptions = clients.map((client) => ({
+  const monitoringQuery = useQuery<{
+    consultantPatientMonitoring: ConsultantPatientMonitoring;
+  }>(CONSULTANT_PATIENT_MONITORING_QUERY, {
+    variables: { patientId: patientId || "", range: "month", limit: 1 },
+    skip: !patientId,
+    fetchPolicy: "cache-and-network",
+  });
+  const patientMonitoring = monitoringQuery.data?.consultantPatientMonitoring;
+  const currentThreshold = patientMonitoring?.activeThreshold ?? null;
+  useEffect(() => {
+    if (!patientId) {
+      reset({ patientId: "", glucoseLow: 3.9, glucoseHigh: 10.0 });
+      return;
+    }
+    if (patientMonitoring?.patient.id !== patientId) return;
+    reset({
+      patientId,
+      glucoseLow: Number(currentThreshold?.glucoseLow ?? 3.9),
+      glucoseHigh: Number(currentThreshold?.glucoseHigh ?? 10.0),
+    });
+  }, [currentThreshold?.glucoseHigh, currentThreshold?.glucoseLow, patientId, patientMonitoring?.patient.id, reset]);
+  const patientOptions = useMemo(() => [selectedClient, ...clients]
+    .filter((client): client is ConsultantClient => Boolean(client))
+    .filter((client, index, all) => all.findIndex((other) => other.patientId === client.patientId) === index)
+    .map((client) => ({
     value: client.patientId,
     label: client.patientName ?? client.email ?? "Patient",
     description: [client.email, client.diabetesType?.replace(/_/g, " ")].filter(Boolean).join(" · "),
-  }));
+  })), [clients, selectedClient]);
 
   const onSubmit = handleSubmit(async (values) => {
     setSucceeded(false);
@@ -80,13 +120,13 @@ export function SetThresholdForm() {
 
     setSucceeded(true);
     setTimeout(() => setSucceeded(false), 4000);
-    reset({ patientId: "", glucoseLow: 3.9, glucoseHigh: 10.0 });
+    void monitoringQuery.refetch().catch(() => undefined);
   });
 
   return (
     <div className="rounded-lg border border-border bg-surface p-5 sm:p-6">
       <div className="mb-5 space-y-1">
-        <h3 className="text-base font-semibold text-text">Set Glucose Threshold</h3>
+        <h3 className="text-base font-semibold text-text">Patient glucose threshold</h3>
         <p className="text-sm text-muted">
           Configure alert thresholds for a patient. Readings outside this range will trigger alerts.
           Values in mmol/L.
@@ -95,7 +135,7 @@ export function SetThresholdForm() {
 
       {error ? (
         <div className="mb-4 rounded-xl border border-warning/30 bg-warning/5 px-4 py-3 text-sm text-warning">
-          Failed to set threshold. Please try again.
+          {getGraphQLErrorMessage(error, "Failed to set threshold. Please try again.")}
         </div>
       ) : null}
 
@@ -119,20 +159,49 @@ export function SetThresholdForm() {
             value={patientId}
             options={patientOptions}
             placeholder="Search patient"
-            emptyLabel={clientsLoading ? "Loading patients..." : "No patients found"}
-            disabled={clientsLoading}
-            onChange={(nextPatientId) => setValue("patientId", nextPatientId, { shouldValidate: true })}
+            emptyLabel={clientsLoading ? "Loading patients..." : clientsError ? "Could not load patients" : "No patients found"}
+            disabled={clientsLoading || Boolean(clientsError)}
+            onChange={(nextPatientId) => {
+              setSelectedClient(clients.find((client) => client.patientId === nextPatientId) ?? (selectedClient?.patientId === nextPatientId ? selectedClient : null));
+              setSucceeded(false);
+              setValue("patientId", nextPatientId, { shouldValidate: true });
+            }}
+            onSearchChange={setPatientSearch}
           />
           {errors.patientId?.message ? (
             <p className="text-sm text-danger">{errors.patientId.message}</p>
           ) : null}
-          {!clientsLoading && clients.length === 0 ? (
+          {clientsError ? (
+            <div className="flex items-center gap-3 text-sm text-danger" role="alert">
+              <span>{getGraphQLErrorMessage(clientsError, "Could not load patients.")}</span>
+              <Button type="button" size="sm" variant="secondary" onClick={() => void refetchClients()}>Retry</Button>
+            </div>
+          ) : null}
+          {!clientsLoading && !clientsError && clients.length === 0 ? (
             <p className="text-xs text-muted">
               No patients found. Invite patients from the{" "}
               <Link href="/consultant/patients" className="text-primary underline">Clients page</Link>.
             </p>
           ) : null}
         </div>
+
+        {patientId ? (
+          <div className="space-y-1 rounded-xl border border-border bg-background px-4 py-3 text-sm sm:col-span-2" aria-live="polite">
+            <p className="font-medium text-text">Current effective threshold</p>
+            {monitoringQuery.loading && !patientMonitoring ? (
+              <p className="text-muted">Loading threshold…</p>
+            ) : monitoringQuery.error ? (
+              <div className="flex flex-wrap items-center gap-3">
+                <p role="alert" className="text-danger">{getGraphQLErrorMessage(monitoringQuery.error, "Could not load this patient’s threshold.")}</p>
+                <Button type="button" size="sm" variant="secondary" onClick={() => void monitoringQuery.refetch()}>Retry</Button>
+              </div>
+            ) : currentThreshold ? (
+              <p className="tabular-nums text-muted">{currentThreshold.glucoseLow ?? "No lower limit"} – {currentThreshold.glucoseHigh ?? "No upper limit"} mmol/L · configured for this patient</p>
+            ) : (
+              <p className="tabular-nums text-muted">3.9 – 10.0 mmol/L · system default</p>
+            )}
+          </div>
+        ) : null}
 
         <div className="space-y-2">
           <Label htmlFor="glucose-low">Low threshold (mmol/L)</Label>
@@ -174,8 +243,8 @@ export function SetThresholdForm() {
         </div>
 
         <div className="sm:col-span-2">
-          <Button type="submit" disabled={loading || clientsLoading} className="w-full sm:w-auto">
-            {loading ? "Saving…" : "Set Threshold"}
+          <Button type="submit" disabled={loading || clientsLoading || !patientId || monitoringQuery.loading || Boolean(monitoringQuery.error)} className="w-full sm:w-auto">
+            {loading ? "Saving…" : currentThreshold ? "Save threshold" : "Set threshold"}
           </Button>
         </div>
       </form>

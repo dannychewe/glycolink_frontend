@@ -13,13 +13,9 @@ export default function ConsultantVideoConsultationPage() {
   const appointmentId = params?.appointmentId ?? "";
 
   const [session, setSession] = useState<JoinVideoConsultationSession | null>(null);
-  const [patientName, setPatientName] = useState<string | null>(null);
 
   const handleSessionReady = useCallback((s: JoinVideoConsultationSession) => {
     setSession(s);
-    if (s.participantRole === "PROVIDER") {
-      setPatientName(null);
-    }
   }, []);
 
   const patientId = session?.consultation.patientId ?? null;
@@ -33,8 +29,8 @@ export default function ConsultantVideoConsultationPage() {
         pcqHref="/consultant/consultations"
         onSessionReady={handleSessionReady}
         postCallActions={
-          <Button href={`/consultant/consultations/${appointmentId}`} className="bg-white/10 text-white hover:bg-white/20">
-            Open full workspace
+          <Button href="/consultant/consultations" className="bg-white/10 text-white hover:bg-white/20">
+            Open consultations
           </Button>
         }
         companion={

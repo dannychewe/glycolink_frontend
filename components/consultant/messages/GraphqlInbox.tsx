@@ -1,16 +1,18 @@
 "use client";
 
-import { FormEvent, useEffect, useRef, useState } from "react";
+import { FormEvent, useCallback, useEffect, useRef, useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useMutation, useQuery } from "@apollo/client";
+import { useApolloClient, useMutation, useQuery } from "@apollo/client";
 import {
-  MessageSquare, Send, Archive, X, RotateCcw, ChevronLeft,
+  MessageSquare, Send, Archive, X, RotateCcw, ChevronLeft, Search,
   Paperclip, AlertCircle, CheckCheck, Check,
   CalendarPlus, Stethoscope, FileText,
 } from "lucide-react";
 import {
   ARCHIVE_CONVERSATION_MUTATION,
   CLOSE_CONVERSATION_MUTATION,
+  CONVERSATION_THREAD_QUERY,
   CONSULTATION_TYPE_OPTIONS,
   CONVERSATION_MESSAGES_QUERY,
   CREATE_CLINICAL_NOTE_FROM_THREAD_MUTATION,
@@ -21,12 +23,15 @@ import {
   SCHEDULE_FOLLOWUP_FROM_THREAD_MUTATION,
   SEND_MESSAGE_MUTATION,
   START_CONSULTATION_FROM_THREAD_MUTATION,
+  UNREAD_MESSAGES_PREVIEW_QUERY,
 } from "@/lib/consultant/messages-graphql";
 import { Badge } from "@/components/ui/badge";
 import { DetailModal } from "@/components/ui/detail-modal";
 import { SearchableSelector } from "@/components/ui/searchable-selector";
 import { MY_ENCOUNTERS_QUERY } from "@/lib/consultant/consultation-graphql";
 import { cn } from "@/lib/utils/cn";
+import { Input } from "@/components/ui/input";
+import { getGraphQLErrorMessage } from "@/lib/auth/session";
 
 // ─── Types ───────────────────────────────────────────────
 
@@ -35,6 +40,7 @@ type LastMessage = {
   sequenceNumber: number;
   senderUserId: string;
   senderName: string | null;
+  senderIsPatient: boolean;
   body: string | null;
   priority: string | null;
   sentAt: string;
@@ -69,6 +75,7 @@ type Message = {
   sequenceNumber: number;
   senderUserId: string;
   senderName: string | null;
+  senderIsPatient: boolean;
   patientName: string | null;
   body: string | null;
   priority: string | null;
@@ -81,7 +88,7 @@ type Message = {
   attachments: Attachment[];
 };
 
-type FilterTab = "all" | "unread";
+type FilterTab = "all" | "unread" | "archived" | "closed";
 type EncounterOption = {
   id: string;
   appointmentId: string;
@@ -108,10 +115,6 @@ function formatFullTime(value: string) {
   return d.toLocaleString("en-ZM", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
 }
 
-function isFromPatient(message: Message): boolean {
-  return message.senderName === message.patientName && message.patientName !== null;
-}
-
 function statusVariant(status: string): "success" | "secondary" | "warning" {
   const s = status.toUpperCase();
   if (s === "OPEN" || s === "ACTIVE") return "success";
@@ -124,29 +127,34 @@ function statusVariant(status: string): "success" | "secondary" | "warning" {
 function ThreadRow({
   thread,
   isSelected,
-  onClick,
+  href,
 }: {
   thread: Thread;
   isSelected: boolean;
-  onClick: () => void;
+  href: string;
 }) {
   const hasUnread = thread.unreadThread || thread.unreadMessageCount > 0;
+  const displayName = thread.patientName ?? `Patient ${thread.patientId.slice(0, 8)}…`;
+  const initials = displayName.split(/\s+/).slice(0, 2).map((part) => part[0]).join("").toUpperCase();
 
   return (
-    <button
-      type="button"
-      onClick={onClick}
+    <Link
+      href={href}
+      aria-current={isSelected ? "page" : undefined}
       className={cn(
-        "w-full text-left px-4 py-3.5 border-b border-border transition",
+        "flex w-full items-center gap-3 border-b border-border px-4 py-3.5 text-left transition",
         isSelected ? "bg-primary/8 border-l-2 border-l-primary" : "hover:bg-background",
         hasUnread && !isSelected ? "border-l-2 border-l-primary/40" : "",
       )}
     >
-      <div className="flex items-start justify-between gap-2">
+      <span className="flex size-11 shrink-0 items-center justify-center rounded-full bg-primary/10 text-sm font-semibold text-primary">
+        {initials || "P"}
+      </span>
+      <div className="flex min-w-0 flex-1 items-start justify-between gap-2">
         <div className="min-w-0 flex-1 space-y-0.5">
           <div className="flex items-center gap-2">
             <p className={cn("truncate text-sm", hasUnread ? "font-bold text-text" : "font-medium text-text")}>
-              {thread.patientName ?? `Patient ${thread.patientId.slice(0, 8)}…`}
+              {displayName}
             </p>
             {thread.lastMessage?.priority === "URGENT" ? (
               <Badge variant="danger">Urgent</Badge>
@@ -154,7 +162,7 @@ function ThreadRow({
           </div>
           {thread.lastMessage?.body ? (
             <p className={cn("truncate text-xs", hasUnread ? "text-text" : "text-muted")}>
-              {thread.lastMessage.senderName !== thread.patientName ? "You: " : ""}
+              {thread.lastMessage.senderIsPatient ? "" : "You: "}
               {thread.lastMessage.body}
             </p>
           ) : null}
@@ -170,14 +178,14 @@ function ThreadRow({
           ) : null}
         </div>
       </div>
-    </button>
+    </Link>
   );
 }
 
 // ─── Message Bubble ───────────────────────────────────────
 
 function MessageBubble({ message }: { message: Message }) {
-  const fromPatient = isFromPatient(message);
+  const fromPatient = message.senderIsPatient;
 
   return (
     <div className={cn("flex", fromPatient ? "justify-start" : "justify-end")}>
@@ -256,10 +264,11 @@ function ConversationView({
   const [priority, setPriority] = useState("NORMAL");
   const [attachments, setAttachments] = useState<File[]>([]);
   const [activeAction, setActiveAction] = useState<null | "followup" | "note">(null);
+  const [actionError, setActionError] = useState<string | null>(null);
   const bottomRef = useRef<HTMLDivElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
-  const { data, loading, fetchMore, refetch } = useQuery<{ conversationMessages: Message[] }>(
+  const { data, loading, error: messagesError, fetchMore, refetch } = useQuery<{ conversationMessages: Message[] }>(
     CONVERSATION_MESSAGES_QUERY,
     {
       variables: { conversationId: thread.id, limit: 30 },
@@ -284,8 +293,12 @@ function ConversationView({
   const isArchived = thread.status.toUpperCase() === "ARCHIVED";
 
   useEffect(() => {
-    void markRead({ variables: { conversationId: thread.id } });
-  }, [thread.id, markRead]);
+    void markRead({ variables: { conversationId: thread.id } })
+      .then(() => onThreadUpdated())
+      .catch((error) => {
+        setActionError(getGraphQLErrorMessage(error, "Could not mark these messages as read."));
+      });
+  }, [thread.id, markRead, onThreadUpdated]);
 
   useEffect(() => {
     bottomRef.current?.scrollIntoView({ behavior: "smooth" });
@@ -307,6 +320,7 @@ function ConversationView({
   async function handleSend(e: FormEvent) {
     e.preventDefault();
     if (!body.trim() && attachments.length === 0) return;
+    setActionError(null);
     try {
       await sendMessage({
         variables: {
@@ -321,19 +335,20 @@ function ConversationView({
       setAttachments([]);
       await refetch();
       onThreadUpdated();
-    } catch {
-      /* handled silently — no alert needed for send failures here */
+    } catch (error) {
+      setActionError(getGraphQLErrorMessage(error, "Message could not be sent. Please try again."));
     }
   }
 
   async function handleStartConsultation() {
+    setActionError(null);
     try {
       const res = await startConsultation({ variables: { conversationId: thread.id } });
       const encounterId = res.data?.startConsultationFromThread?.id;
       onThreadUpdated();
       if (encounterId) router.push(`/consultant/consultations/${encounterId}`);
-    } catch {
-      /* handled silently */
+    } catch (error) {
+      setActionError(getGraphQLErrorMessage(error, "Could not start the consultation."));
     }
   }
 
@@ -355,12 +370,15 @@ function ConversationView({
   }
 
   async function handleLifecycle(action: "archive" | "close" | "reopen") {
+    setActionError(null);
     try {
       if (action === "archive") await archiveConversation({ variables: { conversationId: thread.id } });
       else if (action === "close") await closeConversation({ variables: { conversationId: thread.id } });
       else await reopenConversation({ variables: { conversationId: thread.id } });
       onThreadUpdated();
-    } catch { /* ignore */ }
+    } catch (error) {
+      setActionError(getGraphQLErrorMessage(error, "Conversation could not be updated."));
+    }
   }
 
   return (
@@ -401,6 +419,7 @@ function ConversationView({
                 type="button"
                 onClick={() => setActiveAction("followup")}
                 title="Schedule follow-up appointment"
+                aria-label="Schedule follow-up appointment"
                 className="rounded-lg p-1.5 text-muted hover:bg-background hover:text-primary transition"
               >
                 <CalendarPlus className="size-4" />
@@ -411,6 +430,7 @@ function ConversationView({
                   onClick={() => void handleStartConsultation()}
                   disabled={startingConsult}
                   title="Start consultation from this thread"
+                  aria-label="Start consultation from this thread"
                   className="rounded-lg p-1.5 text-muted hover:bg-background hover:text-primary transition disabled:opacity-50"
                 >
                   <Stethoscope className="size-4" />
@@ -420,6 +440,7 @@ function ConversationView({
                 type="button"
                 onClick={() => setActiveAction("note")}
                 title="Create clinical note from thread"
+                aria-label="Create clinical note from thread"
                 className="rounded-lg p-1.5 text-muted hover:bg-background hover:text-primary transition"
               >
                 <FileText className="size-4" />
@@ -434,6 +455,7 @@ function ConversationView({
                 onClick={() => void handleLifecycle("close")}
                 disabled={closing}
                 title="Close conversation"
+                aria-label="Close conversation"
                 className="rounded-lg p-1.5 text-muted hover:bg-background hover:text-text transition disabled:opacity-50"
               >
                 <X className="size-4" />
@@ -443,13 +465,14 @@ function ConversationView({
                 onClick={() => void handleLifecycle("archive")}
                 disabled={archiving}
                 title="Archive conversation"
+                aria-label="Archive conversation"
                 className="rounded-lg p-1.5 text-muted hover:bg-background hover:text-text transition disabled:opacity-50"
               >
                 <Archive className="size-4" />
               </button>
             </>
           ) : null}
-          {isClosed ? (
+          {isClosed || isArchived ? (
             <button
               type="button"
               onClick={() => void handleLifecycle("reopen")}
@@ -466,6 +489,18 @@ function ConversationView({
 
       {/* Messages */}
       <div className="flex-1 overflow-y-auto px-4 py-4 space-y-3">
+        {actionError ? (
+          <div role="alert" className="flex items-center justify-between gap-3 rounded-lg border border-danger/30 bg-danger/5 px-3 py-2 text-sm text-danger">
+            <span>{actionError}</span>
+            <button type="button" className="shrink-0 underline" onClick={() => setActionError(null)}>Dismiss</button>
+          </div>
+        ) : null}
+        {messagesError ? (
+          <div role="alert" className="flex items-center justify-between gap-3 rounded-lg border border-danger/30 bg-danger/5 px-3 py-2 text-sm text-danger">
+            <span>{getGraphQLErrorMessage(messagesError, "Could not load messages.")}</span>
+            <button type="button" className="shrink-0 underline" onClick={() => void refetch()}>Retry</button>
+          </div>
+        ) : null}
         {messages.length >= 30 ? (
           <div className="text-center">
             <button
@@ -484,7 +519,7 @@ function ConversationView({
               <div key={i} className={cn("h-12 w-2/3 animate-pulse rounded-lg bg-border/40", i % 2 === 0 ? "" : "ml-auto")} />
             ))}
           </div>
-        ) : messages.length === 0 ? (
+        ) : messagesError && messages.length === 0 ? null : messages.length === 0 ? (
           <p className="text-center text-sm text-muted">No messages yet. Send one to start the conversation.</p>
         ) : (
           messages.map((msg) => <MessageBubble key={msg.id} message={msg} />)
@@ -500,6 +535,7 @@ function ConversationView({
           <button
             type="button"
             onClick={() => void handleLifecycle("reopen")}
+              disabled={reopening}
             className="font-medium text-primary hover:underline"
           >
             Reopen
@@ -508,7 +544,16 @@ function ConversationView({
         </div>
       ) : isArchived ? (
         <div className="border-t border-border bg-background px-4 py-3 text-center text-sm text-muted">
-          This conversation is archived.
+          This conversation is archived.{" "}
+          <button
+            type="button"
+            onClick={() => void handleLifecycle("reopen")}
+            disabled={reopening}
+            className="font-medium text-primary hover:underline disabled:opacity-50"
+          >
+            Reopen
+          </button>
+          {reopening ? "…" : " to send messages."}
         </div>
       ) : (
         <form
@@ -874,127 +919,186 @@ function ClinicalNoteModal({
 
 // ─── Main Inbox ───────────────────────────────────────────
 
-export function GraphqlInbox({ initialConversationId }: { initialConversationId?: string }) {
+function ThreadSidebar({ selectedId }: { selectedId?: string }) {
   const [activeTab, setActiveTab] = useState<FilterTab>("all");
-  const [selectedId, setSelectedId] = useState<string | null>(initialConversationId ?? null);
-
-  const { data, loading, error, refetch } = useQuery<{ messageThreads: Thread[] }>(
-    MESSAGE_THREADS_QUERY,
-    {
-      variables: {
-        limit: 50,
-        includeArchived: false,
-        unreadOnly: activeTab === "unread",
-      },
-      fetchPolicy: "network-only",
+  const [search, setSearch] = useState("");
+  const [debouncedSearch, setDebouncedSearch] = useState("");
+  const [page, setPage] = useState(0);
+  const limit = 40;
+  const includeArchived = activeTab === "archived" || activeTab === "closed" || activeTab === "unread";
+  const { data, loading, error, refetch } = useQuery<{ messageThreads: Thread[] }>(MESSAGE_THREADS_QUERY, {
+    variables: {
+      limit: limit + 1,
+      offset: page * limit,
+      search: debouncedSearch.trim() || undefined,
+      includeArchived,
+      status: activeTab === "archived" ? "ARCHIVED" : activeTab === "closed" ? "CLOSED" : undefined,
+      unreadOnly: activeTab === "unread",
     },
-  );
-
+    fetchPolicy: "network-only",
+  });
+  const { data: unreadData, error: unreadError, refetch: refetchUnread } = useQuery<{
+    unreadMessagesPreview: { unreadCount: number };
+  }>(UNREAD_MESSAGES_PREVIEW_QUERY, {
+    variables: { limit: 1 },
+    fetchPolicy: "cache-and-network",
+  });
   const threads = data?.messageThreads ?? [];
-  const totalUnread = threads.reduce((sum, t) => sum + t.unreadMessageCount, 0);
+  const pageThreads = threads.slice(0, limit);
+  const hasMore = threads.length > limit;
+  const unreadCount = unreadData?.unreadMessagesPreview.unreadCount ?? 0;
 
-  const foundThread = threads.find((t) => t.id === selectedId) ?? null;
-  const stubThread: Thread | null =
-    !loading && selectedId && !foundThread
-      ? {
-          id: selectedId,
-          patientId: "",
-          appointmentId: null,
-          encounterId: null,
-          status: "OPEN",
-          patientName: null,
-          unreadCount: 0,
-          unreadMessageCount: 0,
-          unreadThread: false,
-          lastMessageAt: null,
-          updatedAt: new Date().toISOString(),
-          lastMessage: null,
-        }
-      : null;
-  const selectedThread = foundThread ?? stubThread;
+  useEffect(() => {
+    const timeout = window.setTimeout(() => {
+      setDebouncedSearch(search);
+      setPage(0);
+    }, 250);
+    return () => window.clearTimeout(timeout);
+  }, [search]);
 
   return (
-    <div className="flex h-full min-h-0 overflow-hidden rounded-lg border border-border bg-surface">
-      {/* Thread list — hidden on mobile when a thread is selected */}
-      <div className={cn(
-        "flex w-full flex-col border-r border-border sm:w-80 sm:flex-shrink-0",
-        selectedThread ? "hidden sm:flex" : "flex",
-      )}>
-        {/* Tabs */}
-        <div className="flex items-center justify-between border-b border-border px-4 py-3">
-          <div className="flex gap-1">
-            {(["all", "unread"] as FilterTab[]).map((tab) => (
-              <button
-                key={tab}
-                type="button"
-                onClick={() => { setActiveTab(tab); }}
-                className={cn(
-                  "rounded-lg px-3 py-1.5 text-xs font-medium transition capitalize",
-                  activeTab === tab
-                    ? "bg-primary text-white"
-                    : "text-muted hover:text-text hover:bg-background",
-                )}
-              >
-                {tab}
-                {tab === "unread" && totalUnread > 0 ? ` (${totalUnread})` : ""}
-              </button>
-            ))}
+    <aside className={cn(
+      "flex w-full min-w-0 flex-col border-r border-border bg-surface sm:w-[22rem] sm:flex-shrink-0 lg:w-[24rem]",
+      selectedId ? "hidden sm:flex" : "flex",
+    )}>
+      <div className="border-b border-border px-5 pb-4 pt-5">
+        <div className="mb-4 flex items-center justify-between">
+          <h1 className="text-xl font-semibold text-text">Patient messages</h1>
+          {unreadCount > 0 ? <Badge variant="primary">{unreadCount} unread</Badge> : null}
+        </div>
+        <label className="relative block">
+          <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted" />
+          <Input
+            value={search}
+            onChange={(event) => setSearch(event.target.value)}
+            placeholder="Search patient or message"
+            aria-label="Search patient messages"
+            className="h-10 rounded-full pl-9"
+          />
+        </label>
+        <div className="mt-3 flex gap-2 overflow-x-auto pb-0.5">
+          {(["all", "unread", "archived", "closed"] as FilterTab[]).map((tab) => (
+            <button
+              key={tab}
+              type="button"
+              onClick={() => { setActiveTab(tab); setPage(0); }}
+              className={cn(
+                "shrink-0 rounded-full border px-3 py-1.5 text-xs font-medium capitalize transition",
+                activeTab === tab ? "border-primary bg-primary/10 text-primary" : "border-border text-muted hover:bg-background hover:text-text",
+              )}
+            >
+              {tab}{tab === "unread" && unreadCount ? ` ${unreadCount}` : ""}
+            </button>
+          ))}
+        </div>
+        {unreadError ? (
+          <div className="mt-2 flex items-center justify-between gap-2 text-xs text-danger" role="alert">
+            <span>Unread count unavailable.</span>
+            <button type="button" onClick={() => void refetchUnread()} className="font-medium underline">Retry</button>
           </div>
-        </div>
-
-        {/* Thread list */}
-        <div className="flex-1 overflow-y-auto">
-          {loading ? (
-            <div className="space-y-px p-4">
-              {Array.from({ length: 5 }).map((_, i) => (
-                <div key={i} className="h-16 animate-pulse rounded-xl bg-border/40" />
-              ))}
-            </div>
-          ) : error ? (
-            <div className="px-4 py-6 text-center">
-              <AlertCircle className="mx-auto size-6 text-warning" />
-              <p className="mt-2 text-xs text-muted">Unable to load threads.</p>
-            </div>
-          ) : threads.length === 0 ? (
-            <div className="flex flex-col items-center gap-2 px-4 py-10 text-center">
-              <MessageSquare className="size-8 text-muted/40" />
-              <p className="text-sm font-medium text-text">No conversations</p>
-              <p className="text-xs text-muted">
-                {activeTab === "unread" ? "No unread messages." : "Conversations with patients will appear here."}
-              </p>
-            </div>
-          ) : (
-            threads.map((thread) => (
-              <ThreadRow
-                key={thread.id}
-                thread={thread}
-                isSelected={selectedId === thread.id}
-                onClick={() => setSelectedId(thread.id)}
-              />
-            ))
-          )}
-        </div>
+        ) : null}
       </div>
 
-      {/* Conversation panel */}
-      <div className={cn(
-        "flex-1 overflow-hidden",
-        !selectedThread ? "hidden sm:flex sm:items-center sm:justify-center" : "flex flex-col",
-      )}>
-        {selectedThread ? (
-          <ConversationView
-            key={selectedThread.id}
-            thread={selectedThread}
-            onBack={() => setSelectedId(null)}
-            onThreadUpdated={() => void refetch()}
-          />
-        ) : (
-          <div className="flex flex-col items-center gap-3 text-center">
-            <MessageSquare className="size-10 text-muted/30" />
-            <p className="text-sm text-muted">Select a conversation to read messages</p>
+      <div className="min-h-0 flex-1 overflow-y-auto">
+        {loading && threads.length === 0 ? (
+          <div className="space-y-px p-4">
+            {Array.from({ length: 6 }).map((_, index) => <div key={index} className="h-[4.5rem] animate-pulse rounded-lg bg-border/40" />)}
           </div>
+        ) : error ? (
+          <div className="px-5 py-8 text-center">
+            <AlertCircle className="mx-auto size-6 text-warning" />
+            <p role="alert" className="mt-2 text-sm text-danger">{getGraphQLErrorMessage(error, "Unable to load conversations.")}</p>
+            <button type="button" onClick={() => void refetch()} className="mt-3 text-sm font-medium text-primary hover:underline">Try again</button>
+          </div>
+        ) : pageThreads.length === 0 ? (
+          <div className="flex flex-col items-center gap-2 px-5 py-12 text-center">
+            <MessageSquare className="size-8 text-muted/40" />
+            <p className="text-sm font-medium text-text">{search ? "No matching conversations" : "No conversations"}</p>
+            <p className="text-xs text-muted">
+              {search ? "Try another patient name or message." : activeTab === "unread" ? "You’re all caught up." : `Patient conversations in ${activeTab} will appear here.`}
+            </p>
+          </div>
+        ) : (
+          pageThreads.map((thread) => (
+            <ThreadRow
+              key={thread.id}
+              thread={thread}
+              isSelected={selectedId === thread.id}
+              href={`/consultant/messages/${thread.id}`}
+            />
+          ))
         )}
       </div>
+      <div className="flex items-center justify-between border-t border-border px-4 py-2 text-xs text-muted">
+        <span>Page {page + 1}</span>
+        <div className="flex gap-2">
+          <button type="button" disabled={page === 0 || loading} onClick={() => setPage((value) => Math.max(0, value - 1))} className="rounded-md px-2 py-1 hover:bg-background disabled:opacity-40">Previous</button>
+          <button type="button" disabled={!hasMore || loading} onClick={() => setPage((value) => value + 1)} className="rounded-md px-2 py-1 hover:bg-background disabled:opacity-40">Next</button>
+        </div>
+      </div>
+    </aside>
+  );
+}
+
+export function GraphqlInbox() {
+  return (
+    <div className="flex h-full min-h-0 w-full overflow-hidden bg-surface">
+      <ThreadSidebar />
+      <section className="hidden min-w-0 flex-1 items-center justify-center bg-background sm:flex">
+        <div className="max-w-sm px-6 text-center">
+          <MessageSquare className="mx-auto size-10 text-muted/40" />
+          <h2 className="mt-4 text-base font-semibold text-text">Your patient conversations</h2>
+          <p className="mt-1 text-sm text-muted">Select a conversation to read and reply.</p>
+        </div>
+      </section>
+    </div>
+  );
+}
+
+export function GraphqlConversationPage({ conversationId }: { conversationId: string }) {
+  const router = useRouter();
+  const client = useApolloClient();
+  const threadQuery = useQuery<{ conversationThread: Thread }>(CONVERSATION_THREAD_QUERY, {
+    variables: { conversationId },
+    fetchPolicy: "network-only",
+  });
+
+  const refreshInbox = useCallback(() => {
+    void client.refetchQueries({ include: [MESSAGE_THREADS_QUERY, UNREAD_MESSAGES_PREVIEW_QUERY] });
+  }, [client]);
+  const onThreadUpdated = useCallback(() => {
+    void threadQuery.refetch();
+    refreshInbox();
+  }, [refreshInbox, threadQuery.refetch]);
+
+  return (
+    <div className="flex h-full min-h-0 w-full overflow-hidden bg-surface">
+      <ThreadSidebar selectedId={conversationId} />
+      <section className={cn("min-w-0 flex-1", "flex flex-col", "sm:flex")}>
+        {threadQuery.loading && !threadQuery.data ? (
+          <div className="m-auto w-full max-w-xl space-y-3 p-8">
+            <div className="h-10 animate-pulse rounded bg-border/40" />
+            <div className="h-32 animate-pulse rounded bg-border/40" />
+          </div>
+        ) : threadQuery.error || !threadQuery.data?.conversationThread ? (
+          <div className="m-auto max-w-md px-6 text-center">
+            <AlertCircle className="mx-auto size-8 text-warning" />
+            <h2 className="mt-3 font-semibold text-text">Conversation unavailable</h2>
+            <p role="alert" className="mt-1 text-sm text-muted">{getGraphQLErrorMessage(threadQuery.error, "This conversation could not be found or you don’t have access to it.")}</p>
+            <div className="mt-4 flex justify-center gap-2">
+              <button type="button" onClick={() => void threadQuery.refetch()} className="rounded-lg border border-border px-3 py-2 text-sm text-text hover:bg-background">Retry</button>
+              <button type="button" onClick={() => router.push("/consultant/messages")} className="rounded-lg bg-primary px-3 py-2 text-sm font-medium text-white">Back to messages</button>
+            </div>
+          </div>
+        ) : (
+          <ConversationView
+            key={conversationId}
+            thread={threadQuery.data.conversationThread}
+            onBack={() => router.push("/consultant/messages")}
+            onThreadUpdated={onThreadUpdated}
+          />
+        )}
+      </section>
     </div>
   );
 }

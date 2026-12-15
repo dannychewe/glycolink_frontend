@@ -8,9 +8,8 @@ export default function ConsultantMonitoringAlertsPage() {
   return (
     <Container className="space-y-6 py-2">
       <PageHeader
-        eyebrow="Diabetes programme"
         title="Clinical work queue"
-        description="Claim, review, document, contact, and resolve programme alerts and monitoring gap work items."
+        description="Search and triage clinical alerts across Naje Health, then open an alert to review its history and take action."
         breadcrumbs={[
           { label: "Monitoring", href: "/consultant/monitoring" },
           { label: "Work queue" },
@@ -18,7 +17,7 @@ export default function ConsultantMonitoringAlertsPage() {
       />
       <ProgrammeAccessSummary />
       <ProgrammePermissionNotice scope="clinical" />
-      <ProgrammePermissionGate permissions={["alerts.manage"]}>
+      <ProgrammePermissionGate permissions={["monitoring.manage", "alerts.manage", "alerts.assign"]}>
         <ProgrammeAlertWorkQueue />
       </ProgrammePermissionGate>
     </Container>

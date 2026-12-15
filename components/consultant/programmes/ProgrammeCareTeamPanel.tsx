@@ -37,7 +37,7 @@ export function ProgrammeCareTeamPanel({ programmeId, canManage, initialCohortId
   const [cohortId, setCohortId] = useState(initialCohortId);
   const [selected, setSelected] = useState<Partial<Record<TeamRole, string>>>({});
   const [error, setError] = useState<string | null>(null);
-  const [success, setSuccess] = useState(false);
+  const [success, setSuccess] = useState<string | null>(null);
   const cohortsQuery = useQuery<CohortData>(PROGRAMME_COHORTS_QUERY, {
     variables: { programmeId },
     fetchPolicy: "cache-and-network",
@@ -66,15 +66,17 @@ export function ProgrammeCareTeamPanel({ programmeId, canManage, initialCohortId
         return member ? [[value, member.assignedUserId]] : [];
       }),
     ));
-    setSuccess(false);
+    setSuccess(null);
   }, [membersByRole]);
 
   async function saveAssignments() {
     setError(null);
-    setSuccess(false);
+    setSuccess(null);
     const assignments = ProgrammeCareTeamRoleOptions.flatMap<TeamAssignmentPayload>(({ value }) => {
       const selectedUserId = selected[value];
       if (selectedUserId) {
+        const existing = membersByRole.get(value);
+        if (existing?.assignedUserId === selectedUserId) return [];
         const candidate = candidates.find((item) => item.userId === selectedUserId);
         if (!candidate) return [];
         return [{ role: value, ...(candidate.providerId ? { providerId: candidate.providerId } : { userId: candidate.userId }) }];
@@ -84,13 +86,13 @@ export function ProgrammeCareTeamPanel({ programmeId, canManage, initialCohortId
       return [];
     });
     if (!assignments.length) {
-      setError("Choose at least one eligible care team member.");
+      setSuccess("Care team is already up to date.");
       return;
     }
     try {
       await assignTeam({ variables: { programmeId, cohortId: cohortId || undefined, assignments } });
       await teamQuery.refetch();
-      setSuccess(true);
+      setSuccess("Care team saved.");
     } catch (caught) {
       setError(getGraphQLErrorMessage(caught, "The care team could not be saved."));
     }
@@ -122,7 +124,7 @@ export function ProgrammeCareTeamPanel({ programmeId, canManage, initialCohortId
       ) : null}
 
       {error ? <p role="alert" className="text-sm text-danger">{error}</p> : null}
-      {success ? <p role="status" className="text-sm text-success">Care team saved.</p> : null}
+      {success ? <p role="status" className="text-sm text-success">{success}</p> : null}
       {teamQuery.error || candidatesQuery.error ? (
         <Panel><PanelBody><div className="space-y-3"><p role="alert" className="text-sm text-danger">{getGraphQLErrorMessage(teamQuery.error ?? candidatesQuery.error, "Care team details could not be loaded.")}</p><Button type="button" variant="secondary" onClick={() => { void teamQuery.refetch(); void candidatesQuery.refetch(); }}>Try again</Button></div></PanelBody></Panel>
       ) : (

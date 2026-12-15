@@ -120,7 +120,7 @@ export function canAccessConsultantRoute(user: AuthUser | null | undefined, href
   }
 
   if (href === "/consultant/monitoring" || href.startsWith("/consultant/monitoring/alerts")) {
-    return hasAnyProgrammePermission(user, ["monitoring.manage", "alerts.manage"]);
+    return hasAnyProgrammePermission(user, ["monitoring.manage", "alerts.manage", "alerts.assign"]);
   }
 
   if (href === "/consultant/clinical-rules") {

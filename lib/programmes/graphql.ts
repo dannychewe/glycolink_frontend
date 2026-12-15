@@ -88,7 +88,9 @@ export type AlertOwnershipEvent = {
   id: UUID;
   alertId: UUID;
   previousOwnerUserId?: UUID | null;
+  previousOwnerDisplayName?: string | null;
   newOwnerUserId?: UUID | null;
+  newOwnerDisplayName?: string | null;
   actorUserId?: UUID | null;
   careTeamRole?: string | null;
   reason?: string | null;
@@ -97,6 +99,7 @@ export type AlertOwnershipEvent = {
 
 export type ProgrammeProviderSummary = {
   id: UUID;
+  userId?: UUID;
   displayName?: string | null;
   bookingAvailable?: boolean;
   bookingUnavailableReason?: string | null;
@@ -719,6 +722,8 @@ export type MonitoringGap = {
 export type MonitoringAlert = {
   id: UUID;
   patientId: UUID;
+  patientDisplayName?: string | null;
+  currentOwnerDisplayName?: string | null;
   category: string;
   type: string;
   severity: string;
@@ -1000,6 +1005,7 @@ export const PROGRAMME_ENROLMENT_FIELDS = gql`
     withdrawnAt
     leadProvider {
       id
+      userId
       displayName
       bookingAvailable
       bookingUnavailableReason
@@ -1277,6 +1283,8 @@ export const MONITORING_ALERT_FIELDS = gql`
   fragment MonitoringAlertFields on MonitoringAlertType {
     id
     patientId
+    patientDisplayName
+    currentOwnerDisplayName
     category
     type
     severity
@@ -1772,6 +1780,7 @@ export const CLINIC_ALERT_WORK_QUEUE_QUERY = gql`
     $status: String
     $category: String
     $severity: String
+    $search: String
     $patientId: UUID
     $programmeEnrolmentId: UUID
     $ownerUserId: UUID
@@ -1787,6 +1796,7 @@ export const CLINIC_ALERT_WORK_QUEUE_QUERY = gql`
       status: $status
       category: $category
       severity: $severity
+      search: $search
       patientId: $patientId
       programmeEnrolmentId: $programmeEnrolmentId
       ownerUserId: $ownerUserId
@@ -1851,7 +1861,9 @@ export const ALERT_OWNERSHIP_HISTORY_QUERY = gql`
       id
       alertId
       previousOwnerUserId
+      previousOwnerDisplayName
       newOwnerUserId
+      newOwnerDisplayName
       actorUserId
       careTeamRole
       reason
@@ -1962,22 +1974,6 @@ export const CLINIC_PROGRAMME_DASHBOARD_OVERVIEW_QUERY = gql`
         patientsAssignedByMember
       }
       metricDefinitionKeys
-    }
-  }
-`;
-
-export const CONSULTANT_DASHBOARD_OVERVIEW_QUERY = gql`
-  query ConsultantDashboardOverview {
-    consultantDashboardOverview {
-      careProgrammesCount
-      activePatientsCount
-      todayConsultationsCount
-      upcomingConsultationsCount
-      openClinicalAlertsCount
-      monitoringFollowUpsCount
-      baselinesToReviewCount
-      patientsRequiringAttentionCount
-      asOf
     }
   }
 `;

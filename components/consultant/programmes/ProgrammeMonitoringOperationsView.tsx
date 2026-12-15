@@ -24,6 +24,7 @@ import {
 } from "@/lib/programmes/graphql";
 import { Icons } from "@/components/ui/icons";
 import { getGraphQLErrorMessage } from "@/lib/auth/session";
+import { Textarea } from "@/components/ui/textarea";
 
 type OverviewData = {
   clinicProgrammeDashboardOverview: ClinicProgrammeDashboardOverview;
@@ -68,19 +69,24 @@ function formatPercent(value: number | null | undefined) {
 
 function GapRow({ gap, onChanged }: { gap: MonitoringGap; onChanged: () => void }) {
   const [error, setError] = useState<string | null>(null);
+  const [pendingAction, setPendingAction] = useState<"excuse" | "resolve" | null>(null);
+  const [reason, setReason] = useState("");
   const [excuse, excuseState] = useMutation(EXCUSE_MONITORING_GAP_MUTATION);
   const [resolve, resolveState] = useMutation(RESOLVE_MONITORING_GAP_MUTATION);
   const saving = excuseState.loading || resolveState.loading;
 
   async function run(action: "excuse" | "resolve") {
     setError(null);
+    if (!reason.trim()) return;
     try {
       await (action === "excuse" ? excuse : resolve)({
         variables: {
           gapId: gap.id,
-          reason: action === "excuse" ? "Clinician excused from frontend work queue." : "Follow-up completed from frontend work queue.",
+          reason: reason.trim(),
         },
       });
+      setPendingAction(null);
+      setReason("");
       onChanged();
     } catch (err) {
       setError(mapError(err));
@@ -104,14 +110,38 @@ function GapRow({ gap, onChanged }: { gap: MonitoringGap; onChanged: () => void 
           {error ? <p className="mt-2 text-xs text-danger">{error}</p> : null}
         </div>
         <div className="flex shrink-0 flex-wrap gap-2">
-          <Button type="button" size="sm" variant="secondary" disabled={saving} onClick={() => void run("excuse")}>
+          <Button type="button" size="sm" variant="secondary" disabled={saving} onClick={() => { setPendingAction("excuse"); setReason(""); setError(null); }}>
             Excuse
           </Button>
-          <Button type="button" size="sm" disabled={saving} onClick={() => void run("resolve")}>
+          <Button type="button" size="sm" disabled={saving} onClick={() => { setPendingAction("resolve"); setReason(""); setError(null); }}>
             Resolve
           </Button>
         </div>
       </div>
+      {pendingAction ? (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4" role="presentation">
+          <form
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby={`gap-action-title-${gap.id}`}
+            className="w-full max-w-lg space-y-4 rounded-xl border border-border bg-surface p-5 shadow-xl"
+            onSubmit={(event) => { event.preventDefault(); void run(pendingAction); }}
+          >
+            <div>
+              <h3 id={`gap-action-title-${gap.id}`} className="text-base font-semibold text-text">
+                {pendingAction === "excuse" ? "Excuse monitoring gap" : "Resolve monitoring gap"}
+              </h3>
+              <p className="mt-1 text-sm text-muted">Add a reason to keep the monitoring record clear.</p>
+            </div>
+            <Textarea autoFocus required value={reason} onChange={(event) => setReason(event.target.value)} placeholder={pendingAction === "excuse" ? "Reason for excusing this gap" : "Follow-up completed"} />
+            {error ? <p role="alert" className="text-sm text-danger">{error}</p> : null}
+            <div className="flex justify-end gap-2">
+              <Button type="button" variant="secondary" disabled={saving} onClick={() => setPendingAction(null)}>Cancel</Button>
+              <Button type="submit" disabled={saving || !reason.trim()}>{saving ? "Saving…" : pendingAction === "excuse" ? "Confirm excuse" : "Confirm resolution"}</Button>
+            </div>
+          </form>
+        </div>
+      ) : null}
     </div>
   );
 }
@@ -185,7 +215,14 @@ export function ProgrammeMonitoringOperationsView() {
             Refresh
           </Button>
         </PanelHeader>
-        {gaps.length === 0 ? (
+        {gapsQuery.error ? (
+          <PanelBody className="flex flex-wrap items-center justify-between gap-3">
+            <p role="alert" className="text-sm text-danger">{getGraphQLErrorMessage(gapsQuery.error, "We couldn’t load monitoring gaps.")}</p>
+            <Button type="button" size="sm" variant="secondary" disabled={gapsQuery.loading} onClick={() => void gapsQuery.refetch()}>Try again</Button>
+          </PanelBody>
+        ) : gapsQuery.loading && !gapsQuery.data ? (
+          <PanelBody><div className="h-28 animate-pulse rounded-lg bg-border/40" /></PanelBody>
+        ) : gaps.length === 0 ? (
           <PanelEmpty>
             <CheckCircle2 className="mx-auto size-8 text-success" />
             <p className="mt-3 font-medium text-text">No open gaps</p>

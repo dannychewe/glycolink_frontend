@@ -3,50 +3,66 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { useMutation, useQuery } from "@apollo/client";
-import { Clock, Play, ArrowRight, CheckCircle, AlertCircle } from "lucide-react";
+import { ArrowRight, CalendarDays, ChevronLeft, ChevronRight, Play } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { cn } from "@/lib/utils/cn";
-import { MY_ENCOUNTERS_QUERY, START_ENCOUNTER_MUTATION } from "@/lib/consultant/consultation-graphql";
-import { TODAYS_APPOINTMENTS_QUERY } from "@/lib/bookings/graphql";
+import { CONSULTANT_CONSULTATION_WORKLIST_QUERY, START_ENCOUNTER_MUTATION } from "@/lib/consultant/consultation-graphql";
 import { getGraphQLErrorMessage } from "@/features/auth/auth-context";
 
-type Encounter = {
-  id: string;
+type WorklistView = "TODAY" | "OPEN" | "HISTORY";
+
+type WorklistItem = {
   appointmentId: string;
-  patientId: string;
+  encounterId: string | null;
+  patientName: string;
+  startsAt: string;
+  consultationType: string;
+  appointmentStatus: string;
   encounterType: string | null;
-  status: string;
-  startedAt: string;
-  finalizedAt: string | null;
+  encounterStatus: string | null;
+  encounterStartedAt: string | null;
+  encounterFinalizedAt: string | null;
 };
 
-type AppointmentItem = {
-  patientName: string | null;
-  appointment: {
-    id: string;
-    startsAt: string;
-    status: string;
-    consultationType: string | null;
+type WorklistData = {
+  consultantConsultationWorklist: {
+    items: WorklistItem[];
+    total: number;
+    page: number;
+    limit: number;
   };
 };
 
-function formatTime(value: string) {
-  const d = new Date(value);
-  if (Number.isNaN(d.getTime())) return value;
-  return d.toLocaleString("en-ZM", { hour: "numeric", minute: "2-digit" });
+const VIEW_LABELS: Record<WorklistView, string> = {
+  TODAY: "Today’s consultations",
+  OPEN: "Open encounters",
+  HISTORY: "Finalized consultations",
+};
+
+function canStartEncounter(status: string) {
+  return ["CONFIRMED", "CHECKED_IN"].includes(status.trim().toUpperCase());
 }
 
-function formatDate(value: string) {
-  const d = new Date(value);
-  if (Number.isNaN(d.getTime())) return value;
-  return d.toLocaleString("en-ZM", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
+function formatStatus(status: string | null) {
+  if (!status) return "Not started";
+  return status.replaceAll("_", " ").toLowerCase().replace(/\b\w/g, (letter) => letter.toUpperCase());
 }
 
-function encounterStatusVariant(status: string) {
-  const s = status.toUpperCase();
-  if (s === "FINALIZED") return "success" as const;
-  if (s === "OPEN" || s === "IN_PROGRESS") return "primary" as const;
+function formatDateTime(value: string) {
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return value;
+  return date.toLocaleString("en-ZM", {
+    month: "short",
+    day: "numeric",
+    hour: "numeric",
+    minute: "2-digit",
+  });
+}
+
+function encounterTone(status: string | null) {
+  const normalized = status?.toUpperCase();
+  if (normalized === "FINALIZED") return "success" as const;
+  if (normalized === "DRAFT" || normalized === "IN_PROGRESS" || normalized === "PAUSED") return "primary" as const;
   return "secondary" as const;
 }
 
@@ -60,237 +76,146 @@ function StartEncounterButton({ appointmentId }: { appointmentId: string }) {
     try {
       const result = await startEncounter({ variables: { appointmentId } });
       const encounterId = result.data?.startEncounter?.encounter?.id;
-      if (encounterId) {
-        router.push(`/consultant/consultations/${encounterId}`);
-      }
-    } catch (error) {
-      setError(getGraphQLErrorMessage(error, "Unable to start encounter. Please try again."));
+      if (encounterId) router.push(`/consultant/consultations/${encounterId}`);
+    } catch (startError) {
+      setError(getGraphQLErrorMessage(startError, "Unable to start encounter. Please try again."));
     }
   }
 
   return (
     <div className="flex flex-col items-end gap-1">
-      <Button
-        type="button"
-        variant="primary"
-        size="sm"
-        disabled={loading}
-        onClick={() => void handleStart()}
-        className="gap-1.5"
-      >
+      <Button type="button" size="sm" disabled={loading} onClick={() => void handleStart()} className="gap-1.5">
         <Play className="size-3.5" />
-        {loading ? "Starting..." : "Start Encounter"}
+        {loading ? "Starting…" : "Start encounter"}
       </Button>
-      {error ? <p className="text-xs text-danger">{error}</p> : null}
+      {error ? <p role="alert" className="max-w-64 text-right text-xs text-danger">{error}</p> : null}
+    </div>
+  );
+}
+
+function WorklistSkeleton() {
+  return (
+    <div className="space-y-2" aria-label="Loading consultations">
+      {Array.from({ length: 4 }).map((_, index) => (
+        <div key={index} className="h-20 animate-pulse rounded-lg border border-border bg-surface" />
+      ))}
     </div>
   );
 }
 
 export function GraphqlConsultationsList() {
-  const { data: encountersData, loading: encountersLoading, error: encountersError, refetch: refetchEncounters } = useQuery<{ myEncounters: Encounter[] }>(
-    MY_ENCOUNTERS_QUERY,
-    { fetchPolicy: "network-only" },
-  );
+  const [view, setView] = useState<WorklistView>("TODAY");
+  const [page, setPage] = useState(1);
+  const { data, loading, error, refetch } = useQuery<WorklistData>(CONSULTANT_CONSULTATION_WORKLIST_QUERY, {
+    variables: { view, page, limit: 25 },
+    errorPolicy: "all",
+    fetchPolicy: "cache-and-network",
+  });
 
-  const { data: appointmentsData, loading: appointmentsLoading, error: appointmentsError, refetch: refetchAppointments } = useQuery<{ todaysAppointments: AppointmentItem[] }>(
-    TODAYS_APPOINTMENTS_QUERY,
-    { fetchPolicy: "network-only" },
-  );
+  const worklist = data?.consultantConsultationWorklist;
+  const items = worklist?.items ?? [];
+  const totalPages = Math.max(1, Math.ceil((worklist?.total ?? 0) / (worklist?.limit ?? 25)));
 
-  const encounters = encountersData?.myEncounters ?? [];
-  const appointments = appointmentsData?.todaysAppointments ?? [];
-
-  // Map appointmentId → encounterId for quick lookup
-  const encounterByAppointmentId = new Map(encounters.map((e) => [e.appointmentId, e]));
-
-  const activeEncounters = encounters.filter((e) => e.status.toUpperCase() !== "FINALIZED");
-  const finalizedEncounters = encounters.filter((e) => e.status.toUpperCase() === "FINALIZED");
-
-  const loading = encountersLoading || appointmentsLoading;
+  function changeView(nextView: WorklistView) {
+    setView(nextView);
+    setPage(1);
+  }
 
   return (
-    <div className="space-y-8">
-      {/* Today's appointments */}
-      <section className="space-y-4">
-        <div className="flex items-center gap-2">
-          <span className="flex size-7 items-center justify-center rounded-lg bg-primary/10 text-primary">
-            <Clock className="size-3.5" />
-          </span>
-          <h2 className="text-base font-semibold text-text">Today&apos;s Appointments</h2>
-        </div>
-
-        {loading ? (
-          <div className="space-y-2">
-            {Array.from({ length: 3 }).map((_, i) => (
-              <div key={i} className="h-16 animate-pulse rounded-xl bg-border/40" />
+    <section className="space-y-4" aria-label="Consultation worklist">
+      <div className="flex flex-wrap items-end justify-between gap-3">
+        <div className="space-y-1">
+          <label htmlFor="consultation-worklist-view" className="block text-sm font-medium text-text">
+            View
+          </label>
+          <select
+            id="consultation-worklist-view"
+            value={view}
+            onChange={(event) => changeView(event.target.value as WorklistView)}
+            className="h-10 min-w-56 rounded-lg border border-border bg-surface px-3 text-sm text-text"
+          >
+            {(Object.keys(VIEW_LABELS) as WorklistView[]).map((key) => (
+              <option key={key} value={key}>{VIEW_LABELS[key]}</option>
             ))}
-          </div>
-        ) : appointmentsError ? (
-          <div className="rounded-lg border border-danger/20 bg-danger/5 px-5 py-5 text-center">
-            <p role="alert" className="text-sm text-danger">{getGraphQLErrorMessage(appointmentsError, "We couldn’t load today’s appointments.")}</p>
-            <Button type="button" size="sm" variant="secondary" className="mt-3" disabled={appointmentsLoading} onClick={() => void refetchAppointments()}>Try again</Button>
-          </div>
-        ) : appointments.length === 0 ? (
-          <div className="rounded-lg border border-dashed border-border bg-surface px-5 py-6 text-center">
-            <p className="text-sm text-muted">No appointments scheduled for today.</p>
-          </div>
-        ) : (
-          <div className="space-y-2">
-            {appointments.map((item) => {
-              const encounter = encounterByAppointmentId.get(item.appointment.id);
-              const hasEncounter = !!encounter;
+          </select>
+        </div>
+        {worklist ? <p className="text-sm text-muted">{worklist.total} {worklist.total === 1 ? "result" : "results"}</p> : null}
+      </div>
 
-              return (
-                <div
-                  key={item.appointment.id}
-                  className={cn(
-                    "flex flex-col gap-3 rounded-xl border-l-4 bg-surface px-4 py-3.5 sm:flex-row sm:items-center sm:justify-between",
-                    hasEncounter ? "border-l-primary/50" : "border-l-border",
-                  )}
-                >
-                  <div className="space-y-0.5">
-                    <p className="text-sm font-semibold text-text">
-                      {item.patientName ?? "Patient"}
-                    </p>
-                    <div className="flex items-center gap-2 text-xs text-muted">
-                      <Clock className="size-3" />
-                      {formatTime(item.appointment.startsAt)}
-                      {item.appointment.consultationType ? (
-                        <span className="capitalize">
-                          · {item.appointment.consultationType.replace(/_/g, " ").toLowerCase()}
-                        </span>
-                      ) : null}
-                    </div>
-                  </div>
-
-                  <div className="flex items-center gap-2">
-                    {hasEncounter ? (
-                      <>
-                        <Badge variant={encounterStatusVariant(encounter.status)}>
-                          {encounter.status}
-                        </Badge>
-                        <Button
-                          href={`/consultant/consultations/${encounter.id}`}
-                          variant="secondary"
-                          size="sm"
-                          className="gap-1.5"
-                        >
-                          <ArrowRight className="size-3.5" />
-                          Continue
-                        </Button>
-                      </>
-                    ) : (
-                      <StartEncounterButton appointmentId={item.appointment.id} />
-                    )}
-                  </div>
-                </div>
-              );
-            })}
-          </div>
-        )}
-      </section>
-
-      {encountersError ? (
-        <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-danger/20 bg-danger/5 px-4 py-3">
-          <p role="alert" className="text-sm text-danger">{getGraphQLErrorMessage(encountersError, "We couldn’t load your encounters.")}</p>
-          <Button type="button" size="sm" variant="secondary" disabled={encountersLoading} onClick={() => void refetchEncounters()}>Retry encounters</Button>
+      {error && !worklist ? (
+        <div className="rounded-lg border border-danger/20 bg-danger/5 px-5 py-5 text-center">
+          <p role="alert" className="text-sm text-danger">{getGraphQLErrorMessage(error, "We couldn’t load consultations.")}</p>
+          <Button type="button" size="sm" variant="secondary" className="mt-3" disabled={loading} onClick={() => void refetch()}>
+            Try again
+          </Button>
+        </div>
+      ) : loading && !worklist ? (
+        <WorklistSkeleton />
+      ) : error && worklist ? (
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-warning/30 bg-warning/5 px-4 py-3 text-sm text-warning">
+          <p role="alert">Showing saved results. We couldn’t refresh this worklist.</p>
+          <Button type="button" size="sm" variant="secondary" disabled={loading} onClick={() => void refetch()}>
+            Retry
+          </Button>
         </div>
       ) : null}
 
-      {/* Active encounters */}
-      {activeEncounters.length > 0 ? (
-        <section className="space-y-4">
-          <div className="flex items-center gap-2">
-            <span className="flex size-7 items-center justify-center rounded-lg bg-warning/10 text-warning">
-              <AlertCircle className="size-3.5" />
-            </span>
-            <h2 className="text-base font-semibold text-text">Open Encounters</h2>
-            <span className="flex size-5 items-center justify-center rounded-full bg-warning text-[10px] font-bold text-white">
-              {activeEncounters.length}
-            </span>
-          </div>
-
-          <div className="space-y-2">
-            {activeEncounters.map((encounter) => (
-              <div
-                key={encounter.id}
-                className="flex flex-col gap-3 rounded-xl border-l-4 border-l-warning/50 bg-surface px-4 py-3.5 sm:flex-row sm:items-center sm:justify-between"
-              >
-                <div className="space-y-0.5">
-                  <p className="text-sm font-semibold text-text">
-                    Patient {encounter.patientId.slice(0, 8)}…
-                  </p>
-                  <p className="text-xs text-muted">
-                    Started {formatDate(encounter.startedAt)}
-                    {encounter.encounterType ? ` · ${encounter.encounterType}` : ""}
-                  </p>
-                </div>
-                <div className="flex items-center gap-2">
-                  <Badge variant="warning">{encounter.status}</Badge>
-                  <Button
-                    href={`/consultant/consultations/${encounter.id}`}
-                    variant="primary"
-                    size="sm"
-                    className="gap-1.5"
-                  >
-                    <ArrowRight className="size-3.5" />
-                    Open
-                  </Button>
-                </div>
-              </div>
-            ))}
-          </div>
-        </section>
-      ) : null}
-
-      {/* Finalized encounters */}
-      {finalizedEncounters.length > 0 ? (
-        <section className="space-y-4">
-          <div className="flex items-center gap-2">
-            <span className="flex size-7 items-center justify-center rounded-lg bg-success/10 text-success">
-              <CheckCircle className="size-3.5" />
-            </span>
-            <h2 className="text-base font-semibold text-text">Finalized Encounters</h2>
-          </div>
-
-          <div className="space-y-2">
-            {finalizedEncounters.map((encounter) => (
-              <div
-                key={encounter.id}
-                className="flex flex-col gap-3 rounded-xl border-l-4 border-l-success/40 bg-surface px-4 py-3.5 sm:flex-row sm:items-center sm:justify-between"
-              >
-                <div className="space-y-0.5">
-                  <p className="text-sm font-semibold text-text">
-                    Patient {encounter.patientId.slice(0, 8)}…
-                  </p>
-                  <p className="text-xs text-muted">
-                    Finalized {formatDate(encounter.finalizedAt ?? encounter.startedAt)}
-                  </p>
-                </div>
-                <div className="flex items-center gap-2">
-                  <Badge variant="success">Finalized</Badge>
-                  <Button
-                    href={`/consultant/consultations/${encounter.id}`}
-                    variant="secondary"
-                    size="sm"
-                  >
-                    View
-                  </Button>
-                </div>
-              </div>
-            ))}
-          </div>
-        </section>
-      ) : null}
-
-      {!loading && encounters.length === 0 && appointments.length === 0 ? (
-        <div className="rounded-lg border border-dashed border-border bg-surface px-6 py-10 text-center">
-          <p className="text-base font-medium text-text">No encounters yet</p>
+      {!loading && worklist && items.length === 0 ? (
+        <div className="rounded-lg border border-dashed border-border bg-surface px-6 py-12 text-center">
+          <p className="text-base font-medium text-text">No {VIEW_LABELS[view].toLowerCase()}</p>
           <p className="mt-1 text-sm text-muted">
-            Encounters are created when you start a consultation from today&apos;s appointments.
+            {view === "TODAY" ? "There are no appointments scheduled for today." : view === "OPEN" ? "There are no open encounters to continue." : "Finalized encounters will appear here."}
           </p>
         </div>
       ) : null}
-    </div>
+
+      {items.length > 0 ? (
+        <div className="overflow-hidden rounded-lg border border-border bg-surface divide-y divide-border">
+          {items.map((item) => {
+            const encounterId = item.encounterId;
+            const status = item.encounterStatus ?? item.appointmentStatus;
+            const date = item.encounterFinalizedAt ?? item.encounterStartedAt ?? item.startsAt;
+
+            return (
+              <div key={encounterId ?? item.appointmentId} className="flex flex-col gap-3 px-4 py-4 sm:flex-row sm:items-center sm:justify-between sm:px-5">
+                <div className="min-w-0 space-y-1">
+                  <p className="truncate text-sm font-semibold text-text">{item.patientName}</p>
+                  <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted">
+                    <span className="inline-flex items-center gap-1"><CalendarDays className="size-3.5" />{formatDateTime(date)}</span>
+                    <span>{formatStatus(item.encounterType ?? item.consultationType)}</span>
+                    {view === "TODAY" && item.encounterId ? <span>Encounter {formatStatus(item.encounterStatus)}</span> : null}
+                  </div>
+                </div>
+                <div className="flex items-center justify-between gap-3 sm:justify-end">
+                  <Badge variant={encounterTone(item.encounterStatus)}>{formatStatus(status)}</Badge>
+                  {encounterId ? (
+                    <Button href={view === "HISTORY" || item.encounterStatus === "FINALIZED" ? `/consultant/consultations/${encounterId}/summary` : `/consultant/consultations/${encounterId}`} variant="secondary" size="sm" className="gap-1.5">
+                      {view === "HISTORY" || item.encounterStatus === "FINALIZED" ? "View summary" : "Open encounter"}
+                      <ArrowRight className="size-3.5" />
+                    </Button>
+                  ) : canStartEncounter(item.appointmentStatus) ? (
+                    <StartEncounterButton appointmentId={item.appointmentId} />
+                  ) : (
+                    <span className="max-w-64 text-right text-xs text-muted">Start is available after confirmation or check-in.</span>
+                  )}
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      ) : null}
+
+      {worklist && totalPages > 1 ? (
+        <div className="flex items-center justify-between gap-3">
+          <Button type="button" size="sm" variant="secondary" disabled={page <= 1 || loading} onClick={() => setPage((current) => current - 1)}>
+            <ChevronLeft className="size-4" /> Previous
+          </Button>
+          <span className="text-sm text-muted">Page {page} of {totalPages}</span>
+          <Button type="button" size="sm" variant="secondary" disabled={page >= totalPages || loading} onClick={() => setPage((current) => current + 1)}>
+            Next <ChevronRight className="size-4" />
+          </Button>
+        </div>
+      ) : null}
+    </section>
   );
 }
