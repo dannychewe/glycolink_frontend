@@ -77,19 +77,48 @@ type AlertMutationData<TName extends string> = {
 };
 type AlertIdVariables = { alertId: string };
 type AlertReasonVariables = AlertIdVariables & { reason?: string };
+type AlertRequiredReasonVariables = AlertIdVariables & { reason: string };
 type AlertOwnerVariables = AlertIdVariables & { ownerUserId: string; reason?: string };
+type InterventionAction =
+  | "reviewed_reading"
+  | "attempted_patient_contact"
+  | "consultation_recommended"
+  | "consultation_booked"
+  | "clinical_consultation_completed"
+  | "laboratory_test_requested"
+  | "prescription_reviewed"
+  | "referred_for_in_person_care"
+  | "other";
+type ContactChannel = "phone" | "message" | "in_person" | "other";
+type ResolutionClassification =
+  | "patient_contacted_plan_continued"
+  | "consultation_completed"
+  | "referred_for_further_assessment"
+  | "reading_reviewed_no_further_action"
+  | "care_plan_updated"
+  | "duplicate_linked"
+  | "other";
+type DismissalReason =
+  | "duplicate"
+  | "invalid_or_corrected_reading"
+  | "test_data"
+  | "rule_configuration_issue"
+  | "created_in_error"
+  | "other";
 type AlertInterventionInput = {
-  actionType: string;
-  patientContactChannel?: string;
+  actionType: InterventionAction;
+  patientContactChannel?: ContactChannel;
   outcome?: string;
   clinicalNote?: string;
   followUpRequired?: boolean;
-  visibility?: string;
+  visibility?: "clinical_internal" | "patient_visible";
 };
 type AlertInterventionVariables = AlertIdVariables & { data: AlertInterventionInput };
-type AlertContactVariables = AlertIdVariables & { data: AlertInterventionInput };
-type AlertResolutionVariables = AlertIdVariables & { classification: string; note: string };
-type AlertDismissVariables = AlertIdVariables & { reason: string; note?: string };
+type AlertContactVariables = AlertIdVariables & {
+  data: Omit<AlertInterventionInput, "actionType"> & { actionType: "patient_contacted" };
+};
+type AlertResolutionVariables = AlertIdVariables & { classification: ResolutionClassification; note: string };
+type AlertDismissVariables = AlertIdVariables & { reason: DismissalReason; note?: string };
 type AlertEscalationVariables = AlertIdVariables & {
   reason: string;
   toUserId?: string;
@@ -153,7 +182,7 @@ const RESOLUTION_OPTIONS = [
   { value: "care_plan_updated", label: "Care plan updated" },
   { value: "duplicate_linked", label: "Duplicate linked" },
   { value: "other", label: "Other" },
-];
+ ] as const satisfies readonly { value: ResolutionClassification; label: string }[];
 const DISMISSAL_OPTIONS = [
   { value: "duplicate", label: "Duplicate" },
   { value: "invalid_or_corrected_reading", label: "Invalid or corrected reading" },
@@ -161,13 +190,13 @@ const DISMISSAL_OPTIONS = [
   { value: "rule_configuration_issue", label: "Rule configuration issue" },
   { value: "created_in_error", label: "Created in error" },
   { value: "other", label: "Other" },
-];
+ ] as const satisfies readonly { value: DismissalReason; label: string }[];
 const CONTACT_CHANNEL_OPTIONS = [
   { value: "phone", label: "Phone" },
   { value: "message", label: "Message" },
   { value: "in_person", label: "In person" },
   { value: "other", label: "Other" },
-];
+ ] as const satisfies readonly { value: ContactChannel; label: string }[];
 const INTERVENTION_OPTIONS = [
   { value: "reviewed_reading", label: "Reviewed reading" },
   { value: "attempted_patient_contact", label: "Attempted patient contact" },
@@ -178,7 +207,7 @@ const INTERVENTION_OPTIONS = [
   { value: "prescription_reviewed", label: "Prescription reviewed" },
   { value: "referred_for_in_person_care", label: "Referred for in-person care" },
   { value: "other", label: "Other" },
-];
+ ] as const satisfies readonly { value: InterventionAction; label: string }[];
 
 function AlertDetail({
   alert,
@@ -194,12 +223,12 @@ function AlertDetail({
   const [ownerUserId, setOwnerUserId] = useState(alert.currentOwnerUserId ?? "");
   const [ownerReason, setOwnerReason] = useState("");
   const [escalationReason, setEscalationReason] = useState("");
-  const [dismissReason, setDismissReason] = useState("");
+  const [dismissReason, setDismissReason] = useState<DismissalReason | "">("");
   const [reopenReason, setReopenReason] = useState("");
-  const [contactChannel, setContactChannel] = useState("phone");
+  const [contactChannel, setContactChannel] = useState<ContactChannel>("phone");
   const [contactOutcome, setContactOutcome] = useState("");
-  const [resolutionClassification, setResolutionClassification] = useState("");
-  const [interventionType, setInterventionType] = useState("other");
+  const [resolutionClassification, setResolutionClassification] = useState<ResolutionClassification | "">("");
+  const [interventionType, setInterventionType] = useState<InterventionAction>("other");
   const [activeAction, setActiveAction] = useState<"contact" | "ownership" | "escalation" | "intervention" | "resolve" | "dismiss" | "reopen" | null>(null);
   const [escalationRole, setEscalationRole] = useState<ProgrammeCareTeamRoleValue>("doctor");
   const [escalationPolicyRef, setEscalationPolicyRef] = useState("");
@@ -255,7 +284,7 @@ function AlertDetail({
   const [recordIntervention, interventionState] = useMutation<{ recordAlertIntervention: { intervention: AlertIntervention } }, AlertInterventionVariables>(RECORD_ALERT_INTERVENTION_MUTATION);
   const [resolve, resolveState] = useMutation<AlertMutationData<"resolveAlert">, AlertResolutionVariables>(RESOLVE_ALERT_MUTATION);
   const [dismiss, dismissState] = useMutation<AlertMutationData<"dismissAlert">, AlertDismissVariables>(DISMISS_ALERT_MUTATION);
-  const [reopen, reopenState] = useMutation<AlertMutationData<"reopenAlert">, AlertReasonVariables>(REOPEN_ALERT_MUTATION);
+  const [reopen, reopenState] = useMutation<AlertMutationData<"reopenAlert">, AlertRequiredReasonVariables>(REOPEN_ALERT_MUTATION);
   const [escalate, escalateState] = useMutation<AlertMutationData<"escalateAlert">, AlertEscalationVariables>(ESCALATE_ALERT_MUTATION);
   const saving =
     claimState.loading ||
@@ -351,15 +380,15 @@ function AlertDetail({
             </> : null}
             {activeAction === "escalation" ? <Button type="button" disabled={!canAssignAlerts || saving || !escalationReason.trim()} onClick={() => void run(() => escalate({ variables: { alertId: alert.id, reason: escalationReason.trim(), toUserId: ownerUserId.trim() || undefined, toRole: escalationRole, policyRef: escalationPolicyRef.trim() || undefined } }))}>Escalate</Button> : null}
             {activeAction === "intervention" ? <Button type="button" disabled={!canManageAlerts || saving || !note.trim()} onClick={() => void run(() => recordIntervention({ variables: { alertId: alert.id, data: { actionType: interventionType, clinicalNote: note.trim(), followUpRequired: false, visibility: "clinical_internal" } } }))}>Save intervention</Button> : null}
-            {activeAction === "resolve" ? <Button type="button" disabled={!viewerIsDoctor || !canManageAlerts || saving || !note.trim() || !resolutionClassification || (!hasResolutionIntervention && !resolutionCanSkipIntervention)} onClick={() => void run(() => resolve({ variables: { alertId: alert.id, classification: resolutionClassification, note: note.trim() } }))}>Resolve alert</Button> : null}
-            {activeAction === "dismiss" ? <Button type="button" disabled={!viewerIsDoctor || !canManageAlerts || saving || !dismissReason} onClick={() => void run(() => dismiss({ variables: { alertId: alert.id, reason: dismissReason, note: note.trim() || undefined } }))}>Dismiss alert</Button> : null}
+            {activeAction === "resolve" ? <Button type="button" disabled={!viewerIsDoctor || !canManageAlerts || saving || !note.trim() || !resolutionClassification || (!hasResolutionIntervention && !resolutionCanSkipIntervention)} onClick={() => resolutionClassification && void run(() => resolve({ variables: { alertId: alert.id, classification: resolutionClassification, note: note.trim() } }))}>Resolve alert</Button> : null}
+            {activeAction === "dismiss" ? <Button type="button" disabled={!viewerIsDoctor || !canManageAlerts || saving || !dismissReason} onClick={() => dismissReason && void run(() => dismiss({ variables: { alertId: alert.id, reason: dismissReason, note: note.trim() || undefined } }))}>Dismiss alert</Button> : null}
             {activeAction === "reopen" ? <Button type="button" disabled={!canManageAlerts || saving || !reopenReason.trim()} onClick={() => void run(() => reopen({ variables: { alertId: alert.id, reason: reopenReason.trim() } }))}>Reopen alert</Button> : null}
           </div>}
         >
           <div className="space-y-4">
             {error ? <p role="alert" className="rounded-lg border border-danger/30 bg-danger/5 px-3 py-2 text-sm text-danger">{error}</p> : null}
             {activeAction === "contact" ? <>
-              <div className="space-y-1.5"><Label htmlFor={`alert-contact-channel-${alert.id}`}>Contact channel</Label><Select id={`alert-contact-channel-${alert.id}`} value={contactChannel} options={CONTACT_CHANNEL_OPTIONS} onChange={(event) => setContactChannel(event.target.value)} /></div>
+              <div className="space-y-1.5"><Label htmlFor={`alert-contact-channel-${alert.id}`}>Contact channel</Label><Select id={`alert-contact-channel-${alert.id}`} value={contactChannel} options={CONTACT_CHANNEL_OPTIONS} onChange={(event) => setContactChannel(event.target.value as ContactChannel)} /></div>
               <div className="space-y-1.5"><Label htmlFor={`alert-contact-outcome-${alert.id}`}>Contact outcome</Label><Textarea id={`alert-contact-outcome-${alert.id}`} value={contactOutcome} onChange={(event) => setContactOutcome(event.target.value)} placeholder="What happened?" /></div>
             </> : null}
             {activeAction === "ownership" ? <>
@@ -372,16 +401,16 @@ function AlertDetail({
               <div className="space-y-1.5"><Label htmlFor={`alert-policy-${alert.id}`}>Escalation policy reference (optional)</Label><Input id={`alert-policy-${alert.id}`} value={escalationPolicyRef} onChange={(event) => setEscalationPolicyRef(event.target.value)} placeholder="Policy or protocol reference" /></div>
             </> : null}
             {activeAction === "intervention" ? <>
-              <div className="space-y-1.5"><Label htmlFor={`alert-intervention-type-${alert.id}`}>Action recorded</Label><Select id={`alert-intervention-type-${alert.id}`} value={interventionType} options={INTERVENTION_OPTIONS} onChange={(event) => setInterventionType(event.target.value)} /></div>
+              <div className="space-y-1.5"><Label htmlFor={`alert-intervention-type-${alert.id}`}>Action recorded</Label><Select id={`alert-intervention-type-${alert.id}`} value={interventionType} options={INTERVENTION_OPTIONS} onChange={(event) => setInterventionType(event.target.value as InterventionAction)} /></div>
               <div className="space-y-1.5"><Label htmlFor={`alert-clinical-note-${alert.id}`}>Clinical note</Label><Textarea id={`alert-clinical-note-${alert.id}`} value={note} onChange={(event) => setNote(event.target.value)} placeholder="Document the review or intervention" /></div>
             </> : null}
             {activeAction === "resolve" ? <>
-              <div className="space-y-1.5"><Label htmlFor={`alert-resolution-classification-${alert.id}`}>Resolution outcome</Label><Select id={`alert-resolution-classification-${alert.id}`} value={resolutionClassification} options={RESOLUTION_OPTIONS} placeholder="Choose an outcome" onChange={(event) => setResolutionClassification(event.target.value)} /></div>
+              <div className="space-y-1.5"><Label htmlFor={`alert-resolution-classification-${alert.id}`}>Resolution outcome</Label><Select id={`alert-resolution-classification-${alert.id}`} value={resolutionClassification} options={RESOLUTION_OPTIONS} placeholder="Choose an outcome" onChange={(event) => setResolutionClassification(event.target.value as ResolutionClassification | "")} /></div>
               <div className="space-y-1.5"><Label htmlFor={`alert-resolution-note-${alert.id}`}>Resolution note</Label><Textarea id={`alert-resolution-note-${alert.id}`} value={note} onChange={(event) => setNote(event.target.value)} placeholder="Document the resolution" /></div>
               {!hasResolutionIntervention && !resolutionCanSkipIntervention ? <p className="text-sm text-muted">Save an intervention before resolving this alert.</p> : null}
             </> : null}
             {activeAction === "dismiss" ? <>
-              <div className="space-y-1.5"><Label htmlFor={`alert-dismiss-reason-${alert.id}`}>Dismissal reason</Label><Select id={`alert-dismiss-reason-${alert.id}`} value={dismissReason} options={DISMISSAL_OPTIONS} placeholder="Choose a reason" onChange={(event) => setDismissReason(event.target.value)} /></div>
+              <div className="space-y-1.5"><Label htmlFor={`alert-dismiss-reason-${alert.id}`}>Dismissal reason</Label><Select id={`alert-dismiss-reason-${alert.id}`} value={dismissReason} options={DISMISSAL_OPTIONS} placeholder="Choose a reason" onChange={(event) => setDismissReason(event.target.value as DismissalReason | "")} /></div>
               <div className="space-y-1.5"><Label htmlFor={`alert-dismiss-note-${alert.id}`}>Note (optional)</Label><Textarea id={`alert-dismiss-note-${alert.id}`} value={note} onChange={(event) => setNote(event.target.value)} placeholder="Additional context" /></div>
             </> : null}
             {activeAction === "reopen" ? <div className="space-y-1.5"><Label htmlFor={`alert-reopen-reason-${alert.id}`}>Reason for reopening</Label><Textarea id={`alert-reopen-reason-${alert.id}`} value={reopenReason} onChange={(event) => setReopenReason(event.target.value)} placeholder="Why is this alert being reopened?" /></div> : null}
