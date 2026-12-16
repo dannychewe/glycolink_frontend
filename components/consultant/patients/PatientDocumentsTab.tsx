@@ -183,7 +183,7 @@ export function PatientDocumentsTab({
 
   return (
     <div className="min-w-0 space-y-4">
-      <header className="flex flex-wrap items-center justify-between gap-3 border-b border-border pb-3">
+      <header className="flex flex-wrap items-center justify-between gap-3 pb-2">
         <h2 className="flex items-center gap-2 text-base font-semibold text-text">
           <FileText className="size-4 text-primary" />
           Documents
@@ -212,7 +212,7 @@ export function PatientDocumentsTab({
           {documents.map((d) => (
             <div
               key={d.id}
-              className="flex flex-wrap items-center justify-between gap-3 border border-border px-4 py-3 text-sm"
+              className="flex flex-wrap items-center justify-between gap-3 rounded-xl bg-white px-4 py-3 text-sm"
             >
               <div className="min-w-0 flex-1">
                 <p className="break-words font-medium text-text">

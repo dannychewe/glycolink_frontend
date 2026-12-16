@@ -1,22 +1,9 @@
-import { notFound } from "next/navigation";
-import { ConsultantLabDetailView } from "@/components/consultant/labs/ConsultantLabDetailView";
-import { getMockConsultantLabById } from "@/lib/consultant/mock-labs";
+import { ConsultantLabOrderDetail } from "@/components/consultant/labs/ConsultantLabOrderDetail";
+import { Container } from "@/components/ui/container";
 
-type ConsultantLabDetailPageProps = Readonly<{
-  params: Promise<{
-    id: string;
-  }>;
-}>;
+type ConsultantLabOrderPageProps = Readonly<{ params: Promise<{ id: string }> }>;
 
-export default async function ConsultantLabDetailPage({
-  params,
-}: ConsultantLabDetailPageProps) {
+export default async function ConsultantLabOrderPage({ params }: ConsultantLabOrderPageProps) {
   const { id } = await params;
-  const lab = getMockConsultantLabById(id);
-
-  if (!lab) {
-    notFound();
-  }
-
-  return <ConsultantLabDetailView lab={lab} />;
+  return <Container className="space-y-6 py-2"><ConsultantLabOrderDetail labOrderId={id} /></Container>;
 }

@@ -2,18 +2,14 @@
 
 import { useState } from "react";
 import { useMutation, useQuery } from "@apollo/client";
-import { AlertTriangle, BarChart3, CheckCircle2 } from "lucide-react";
+import { AlertTriangle, BarChart3, CheckCircle2, RefreshCw } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import {
-  Panel,
-  PanelBody,
-  PanelEmpty,
-  PanelHeader,
-  PanelList,
-  PanelTitle,
-  StatTile,
-} from "@/components/ui/panel";
+import { EmptyState } from "@/components/ui/empty-state";
+import { InlineNotice } from "@/components/ui/inline-notice";
+import { MetricCard, MetricStrip } from "@/components/ui/metric-strip";
+import { SectionHeading } from "@/components/ui/section-heading";
+import { SurfaceSection } from "@/components/ui/surface-section";
 import {
   CLINIC_PROGRAMME_DASHBOARD_OVERVIEW_QUERY,
   EXCUSE_MONITORING_GAP_MUTATION,
@@ -124,7 +120,7 @@ function GapRow({ gap, onChanged }: { gap: MonitoringGap; onChanged: () => void 
             role="dialog"
             aria-modal="true"
             aria-labelledby={`gap-action-title-${gap.id}`}
-            className="w-full max-w-lg space-y-4 rounded-xl border border-border bg-surface p-5 shadow-xl"
+            className="w-full max-w-lg space-y-4 rounded-xl border border-border bg-surface p-5"
             onSubmit={(event) => { event.preventDefault(); void run(pendingAction); }}
           >
             <div>
@@ -159,77 +155,67 @@ export function ProgrammeMonitoringOperationsView() {
   const gaps = gapsQuery.data?.openMonitoringGaps.items ?? [];
 
   if (overviewQuery.loading && !overview) {
-    return <div className="h-96 animate-pulse rounded-lg bg-border/40" />;
+    return <div className="space-y-5" aria-label="Loading monitoring overview"><div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">{[0, 1, 2, 3].map((item) => <div key={item} className="h-32 animate-pulse rounded-2xl bg-white" />)}</div><div className="h-72 animate-pulse rounded-2xl bg-white" /></div>;
   }
 
   if (overviewQuery.error || !overview) {
     return (
-      <Panel>
-        <PanelBody className="flex flex-wrap items-center justify-between gap-3">
-          <p role="alert" className="text-sm text-danger">{getGraphQLErrorMessage(overviewQuery.error, "We couldn’t load programme monitoring operations.")}</p>
-          <Button type="button" size="sm" variant="secondary" disabled={overviewQuery.loading} onClick={() => void overviewQuery.refetch()}>Try again</Button>
-        </PanelBody>
-      </Panel>
+      <InlineNotice tone="error" action={<Button type="button" size="sm" variant="secondary" disabled={overviewQuery.loading} onClick={() => void overviewQuery.refetch()}>Try again</Button>}>
+        {getGraphQLErrorMessage(overviewQuery.error, "We couldn’t load monitoring operations.")}
+      </InlineNotice>
     );
   }
 
   return (
     <div className="min-w-0 space-y-6 [overflow-wrap:anywhere]">
-      <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
-        <StatTile
+      <MetricStrip>
+        <MetricCard
           label="Adherence"
           value={formatPercent(overview.monitoringAdherence.adherenceRate)}
-          sublabel={`${overview.monitoringAdherence.satisfiedWindows} satisfied windows`}
+          detail={`${overview.monitoringAdherence.satisfiedWindows} satisfied windows`}
           icon={BarChart3}
           tone="primary"
         />
-        <StatTile
+        <MetricCard
           label="Missed Windows"
           value={overview.monitoringAdherence.missedWindows}
-          sublabel={`${overview.monitoringAdherence.openMonitoringGaps} open gaps`}
+          detail={`${overview.monitoringAdherence.openMonitoringGaps} open gaps`}
           icon={Icons.warning}
           tone={overview.monitoringAdherence.missedWindows > 0 ? "warning" : "success"}
         />
-        <StatTile
+        <MetricCard
           label="Consecutive Misses"
           value={overview.monitoringAdherence.patientsWithConsecutiveMissedExpectations}
-          sublabel="patients at risk"
+          detail="patients at risk"
           icon={Icons.monitoring}
-          tone={overview.monitoringAdherence.patientsWithConsecutiveMissedExpectations > 0 ? "danger" : "neutral"}
+          tone={overview.monitoringAdherence.patientsWithConsecutiveMissedExpectations > 0 ? "warning" : "success"}
         />
-        <StatTile
+        <MetricCard
           label="Alerts From Gaps"
           value={overview.clinicalAlerts.monitoringGapWorkItems}
-          sublabel="work queue items"
+          detail="work queue items"
           icon={Icons.alerts}
-          tone={overview.clinicalAlerts.monitoringGapWorkItems > 0 ? "warning" : "neutral"}
+          tone={overview.clinicalAlerts.monitoringGapWorkItems > 0 ? "warning" : "success"}
         />
-      </div>
+      </MetricStrip>
 
-      <Panel>
-        <PanelHeader>
-          <PanelTitle icon={AlertTriangle} count={gapsQuery.data?.openMonitoringGaps.total ?? gaps.length} countTone="warning">
-            Open Monitoring Gaps
-          </PanelTitle>
-          <Button type="button" size="sm" variant="secondary" onClick={() => void gapsQuery.refetch()}>
-            Refresh
-          </Button>
-        </PanelHeader>
+      <SurfaceSection className="space-y-5">
+        <SectionHeading
+          title="Open monitoring gaps"
+          description="Review missed monitoring windows and record follow-up actions."
+          icon={AlertTriangle}
+          action={<div className="flex items-center gap-3"><span className="rounded-full bg-warning/10 px-2.5 py-1 text-sm font-semibold tabular-nums text-warning">{gapsQuery.data?.openMonitoringGaps.total ?? gaps.length}</span><Button type="button" size="sm" variant="secondary" disabled={gapsQuery.loading} onClick={() => void gapsQuery.refetch()}><RefreshCw className="size-4" aria-hidden="true" />Refresh</Button></div>}
+        />
         {gapsQuery.error ? (
-          <PanelBody className="flex flex-wrap items-center justify-between gap-3">
-            <p role="alert" className="text-sm text-danger">{getGraphQLErrorMessage(gapsQuery.error, "We couldn’t load monitoring gaps.")}</p>
-            <Button type="button" size="sm" variant="secondary" disabled={gapsQuery.loading} onClick={() => void gapsQuery.refetch()}>Try again</Button>
-          </PanelBody>
+          <InlineNotice tone="error" action={<Button type="button" size="sm" variant="secondary" disabled={gapsQuery.loading} onClick={() => void gapsQuery.refetch()}>Try again</Button>}>
+            {getGraphQLErrorMessage(gapsQuery.error, "We couldn’t load monitoring gaps.")}
+          </InlineNotice>
         ) : gapsQuery.loading && !gapsQuery.data ? (
-          <PanelBody><div className="h-28 animate-pulse rounded-lg bg-border/40" /></PanelBody>
+          <div className="space-y-3">{[0, 1, 2].map((item) => <div key={item} className="h-24 animate-pulse rounded-xl bg-slate-100" />)}</div>
         ) : gaps.length === 0 ? (
-          <PanelEmpty>
-            <CheckCircle2 className="mx-auto size-8 text-success" />
-            <p className="mt-3 font-medium text-text">No open gaps</p>
-            <p className="mt-1 text-xs text-muted">Missed glucose or vitals windows will appear here.</p>
-          </PanelEmpty>
+          <EmptyState icon={CheckCircle2} title="No open gaps" description="Missed glucose or vitals windows will appear here." />
         ) : (
-          <PanelList>
+          <div className="divide-y divide-border/70">
             {gaps.map((gap) => (
               <GapRow
                 key={gap.id}
@@ -240,9 +226,9 @@ export function ProgrammeMonitoringOperationsView() {
                 }}
               />
             ))}
-          </PanelList>
+          </div>
         )}
-      </Panel>
+      </SurfaceSection>
     </div>
   );
 }

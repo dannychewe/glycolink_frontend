@@ -17,6 +17,17 @@ let credentialRevision = 0;
 let sessionIdentity = 0;
 const listeners = new Set<() => void>();
 
+function clearLegacySharedAuth() {
+  if (!canUseStorage()) return;
+  // Auth is tab-scoped now. Remove credentials written by older builds so a
+  // newly opened window cannot silently inherit another account's session.
+  window.localStorage.removeItem(TOKEN_KEY);
+  window.localStorage.removeItem(LEGACY_ACCESS_TOKEN_KEY);
+  window.localStorage.removeItem(REFRESH_TOKEN_KEY);
+  window.localStorage.removeItem(REFRESH_EXPIRES_IN_KEY);
+  window.localStorage.removeItem(USER_CACHE_KEY);
+}
+
 function canUseStorage() {
   return typeof window !== "undefined";
 }
@@ -26,11 +37,13 @@ function readTokensFromStorage(): AuthTokens | null {
     return inMemoryTokens;
   }
 
+  clearLegacySharedAuth();
+
   const token =
-    window.localStorage.getItem(TOKEN_KEY) ??
-    window.localStorage.getItem(LEGACY_ACCESS_TOKEN_KEY);
-  const refreshToken = window.localStorage.getItem(REFRESH_TOKEN_KEY);
-  const refreshExpiresRaw = window.localStorage.getItem(REFRESH_EXPIRES_IN_KEY);
+    window.sessionStorage.getItem(TOKEN_KEY) ??
+    window.sessionStorage.getItem(LEGACY_ACCESS_TOKEN_KEY);
+  const refreshToken = window.sessionStorage.getItem(REFRESH_TOKEN_KEY);
+  const refreshExpiresRaw = window.sessionStorage.getItem(REFRESH_EXPIRES_IN_KEY);
   const refreshExpiresIn = refreshExpiresRaw ? Number.parseInt(refreshExpiresRaw, 10) : null;
 
   if (!token || !refreshToken) {
@@ -84,13 +97,14 @@ export function setStoredTokens(tokens: AuthTokens, options?: { preserveSessionI
   inMemoryTokens = tokens;
 
   if (canUseStorage()) {
-    window.localStorage.setItem(TOKEN_KEY, tokens.token);
-    window.localStorage.setItem(LEGACY_ACCESS_TOKEN_KEY, tokens.token);
-    window.localStorage.setItem(REFRESH_TOKEN_KEY, tokens.refreshToken);
+    clearLegacySharedAuth();
+    window.sessionStorage.setItem(TOKEN_KEY, tokens.token);
+    window.sessionStorage.setItem(LEGACY_ACCESS_TOKEN_KEY, tokens.token);
+    window.sessionStorage.setItem(REFRESH_TOKEN_KEY, tokens.refreshToken);
     if (typeof tokens.refreshExpiresIn === "number") {
-      window.localStorage.setItem(REFRESH_EXPIRES_IN_KEY, String(tokens.refreshExpiresIn));
+      window.sessionStorage.setItem(REFRESH_EXPIRES_IN_KEY, String(tokens.refreshExpiresIn));
     } else {
-      window.localStorage.removeItem(REFRESH_EXPIRES_IN_KEY);
+      window.sessionStorage.removeItem(REFRESH_EXPIRES_IN_KEY);
     }
   }
 
@@ -103,10 +117,11 @@ export function clearStoredTokens() {
   inMemoryTokens = null;
 
   if (canUseStorage()) {
-    window.localStorage.removeItem(TOKEN_KEY);
-    window.localStorage.removeItem(LEGACY_ACCESS_TOKEN_KEY);
-    window.localStorage.removeItem(REFRESH_TOKEN_KEY);
-    window.localStorage.removeItem(REFRESH_EXPIRES_IN_KEY);
+    window.sessionStorage.removeItem(TOKEN_KEY);
+    window.sessionStorage.removeItem(LEGACY_ACCESS_TOKEN_KEY);
+    window.sessionStorage.removeItem(REFRESH_TOKEN_KEY);
+    window.sessionStorage.removeItem(REFRESH_EXPIRES_IN_KEY);
+    clearLegacySharedAuth();
   }
 
   notifyListeners();
@@ -114,7 +129,8 @@ export function clearStoredTokens() {
 
 export function cacheStoredUser<TUser>(user: TUser) {
   if (canUseStorage()) {
-    window.localStorage.setItem(USER_CACHE_KEY, JSON.stringify(user));
+    clearLegacySharedAuth();
+    window.sessionStorage.setItem(USER_CACHE_KEY, JSON.stringify(user));
   }
 }
 
@@ -122,7 +138,8 @@ export function getStoredUser<TUser>(): TUser | null {
   if (!canUseStorage()) return null;
 
   try {
-    const raw = window.localStorage.getItem(USER_CACHE_KEY);
+    clearLegacySharedAuth();
+    const raw = window.sessionStorage.getItem(USER_CACHE_KEY);
     return raw ? (JSON.parse(raw) as TUser) : null;
   } catch {
     return null;
@@ -131,6 +148,7 @@ export function getStoredUser<TUser>(): TUser | null {
 
 export function clearStoredUser() {
   if (canUseStorage()) {
+    window.sessionStorage.removeItem(USER_CACHE_KEY);
     window.localStorage.removeItem(USER_CACHE_KEY);
   }
 }

@@ -12,15 +12,12 @@ import {
 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import {
-  Panel,
-  PanelEmpty,
-  PanelHeader,
-  PanelList,
-  PanelTitle,
-  StatTile,
-  ViewAllLink,
-} from "@/components/ui/panel";
+import { DataTable, type DataTableColumn } from "@/components/ui/data-table";
+import { EmptyState } from "@/components/ui/empty-state";
+import { MetricCard, MetricStrip } from "@/components/ui/metric-strip";
+import { SectionHeading } from "@/components/ui/section-heading";
+import { SurfaceSection } from "@/components/ui/surface-section";
+import { SearchableSelector } from "@/components/ui/searchable-selector";
 import {
   CONSULTANT_FOLLOW_UP_QUEUE_QUERY,
   type ClinicPatientCohortRow,
@@ -28,11 +25,8 @@ import {
   type ConsultantProgrammeBrief,
 } from "@/lib/programmes/graphql";
 import { CONSULTANT_DASHBOARD_QUERY } from "@/lib/consultant/dashboard-graphql";
-import { cn } from "@/lib/utils/cn";
 import { getGraphQLErrorMessage } from "@/lib/auth/session";
 
-type OverviewData = { consultantDashboardOverview: Overview };
-type ProgrammesData = { myCareProgrammes: ConsultantProgrammeBrief[] };
 type FollowUpsData = {
   consultantFollowUpQueue: {
     items: ClinicPatientCohortRow[];
@@ -50,8 +44,11 @@ type AppointmentItem = {
     patientId: string;
   };
 };
-type AppointmentsData = { todaysAppointments: AppointmentItem[] };
-type DashboardData = OverviewData & ProgrammesData & AppointmentsData;
+type DashboardData = {
+  consultantDashboardOverview: Overview;
+  myCareProgrammes: ConsultantProgrammeBrief[];
+  todaysAppointments: AppointmentItem[];
+};
 
 function formatTime(value: string) {
   const date = new Date(value);
@@ -70,29 +67,26 @@ function label(value?: string | null) {
 
 function statusTone(status: string) {
   const normalized = status.toUpperCase();
-  if (normalized === "IN_PROGRESS" || normalized === "CHECKED_IN")
-    return "primary" as const;
-  if (normalized === "CONFIRMED" || normalized === "COMPLETED")
-    return "success" as const;
-  if (normalized === "NO_SHOW" || normalized === "CANCELLED")
-    return "danger" as const;
+  if (normalized === "IN_PROGRESS" || normalized === "CHECKED_IN") return "primary" as const;
+  if (normalized === "CONFIRMED" || normalized === "COMPLETED") return "success" as const;
+  if (normalized === "NO_SHOW" || normalized === "CANCELLED") return "danger" as const;
   return "warning" as const;
 }
 
 function DashboardSkeleton() {
   return (
-    <div className="space-y-5" aria-label="Loading consultant dashboard">
-      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+    <div className="space-y-8" aria-label="Loading consultant dashboard">
+      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         {Array.from({ length: 4 }).map((_, index) => (
-          <div
-            key={index}
-            className="h-24 animate-pulse rounded-lg border border-border bg-surface"
-          />
+          <div key={index} className="h-36 animate-pulse rounded-2xl bg-white">
+          </div>
         ))}
       </div>
-      <div className="grid gap-5 xl:grid-cols-2">
-        <div className="h-72 animate-pulse rounded-lg border border-border bg-surface" />
-        <div className="h-72 animate-pulse rounded-lg border border-border bg-surface" />
+      <div className="grid gap-8 xl:grid-cols-2">
+        {[0, 1].map((index) => (
+          <div key={index} className="h-72 animate-pulse rounded-2xl bg-white">
+          </div>
+        ))}
       </div>
     </div>
   );
@@ -112,12 +106,7 @@ export function ConsultantDashboard() {
   const followUpsQuery = useQuery<FollowUpsData>(
     CONSULTANT_FOLLOW_UP_QUEUE_QUERY,
     {
-      variables: {
-        programmeId: selectedProgrammeId,
-        page: 1,
-        limit: 5,
-        orderBy: "attention",
-      },
+      variables: { programmeId: selectedProgrammeId, page: 1, limit: 5, orderBy: "attention" },
       skip: !selectedProgrammeId,
       fetchPolicy: "cache-and-network",
     },
@@ -129,310 +118,194 @@ export function ConsultantDashboard() {
   if (dashboardQuery.loading && !overview) return <DashboardSkeleton />;
   if (!overview) {
     return (
-      <Panel>
-        <PanelEmpty>
-          <p className="font-semibold text-text">
-            Dashboard data is unavailable
-          </p>
-          <p role="alert" className="mt-1 text-sm">
-            {getGraphQLErrorMessage(
-              dashboardQuery.error,
-              "We couldn’t load your dashboard data.",
-            )}
-          </p>
-          <Button
-            className="mt-4"
-            size="sm"
-            variant="secondary"
-            onClick={() => void dashboardQuery.refetch()}
-          >
-            Retry
-          </Button>
-        </PanelEmpty>
-      </Panel>
+      <EmptyState
+        icon={CalendarDays}
+        title="Dashboard data is unavailable"
+        description={getGraphQLErrorMessage(dashboardQuery.error, "We couldn’t load your dashboard data.")}
+        action={<Button size="sm" variant="secondary" onClick={() => void dashboardQuery.refetch()}>Retry</Button>}
+      />
     );
   }
 
+  const appointmentColumns: DataTableColumn<AppointmentItem>[] = [
+    {
+      key: "time",
+      header: "Time",
+      className: "w-24 font-semibold tabular-nums text-ink",
+      render: (row) => formatTime(row.appointment.startsAt),
+    },
+    {
+      key: "patient",
+      header: "Patient",
+      render: (row) => (
+        <Link href={`/consultant/patients/${row.appointment.patientId}`} className="font-semibold text-ink hover:text-primary">
+          {row.patientName || "Patient"}
+        </Link>
+      ),
+    },
+    {
+      key: "type",
+      header: "Type",
+      className: "text-sm text-muted",
+      render: (row) => label(row.appointment.consultationType),
+    },
+    {
+      key: "status",
+      header: "Status",
+      className: "text-right",
+      headerClassName: "text-right",
+      render: (row) => <span className="inline-flex"><Badge variant={statusTone(row.appointment.status)}>{label(row.appointment.status)}</Badge></span>,
+    },
+  ];
+
+  const followUpColumns: DataTableColumn<ClinicPatientCohortRow>[] = [
+    {
+      key: "patient",
+      header: "Patient",
+      render: (patient) => (
+        <Link href={`/consultant/patients/${patient.patientId}`} className="font-semibold text-ink hover:text-primary">
+          {patient.patientDisplayName}
+        </Link>
+      ),
+    },
+    {
+      key: "reason",
+      header: "Reason",
+      render: (patient) => <span className="text-sm text-muted">{label(patient.primaryAttentionReason || patient.attentionReasons[0])}</span>,
+    },
+    {
+      key: "alerts",
+      header: "Alerts",
+      className: "text-right",
+      headerClassName: "text-right",
+      render: (patient) => patient.activeClinicalAlertCount > 0
+        ? <span className="inline-flex"><Badge variant="danger">{patient.activeClinicalAlertCount}</Badge></span>
+        : <span className="text-sm text-muted">—</span>,
+    },
+  ];
+
   return (
-    <div className="min-w-0 space-y-5 [overflow-wrap:anywhere]">
-      {dashboardQuery.error &&
-      overview &&
-      dashboardQuery.data?.myCareProgrammes &&
-      dashboardQuery.data?.todaysAppointments ? (
-        <div className="rounded-lg border border-warning/30 bg-warning/5 px-4 py-3 text-sm text-warning">
-          Dashboard information may be out of date. Retry to refresh it.
-          <button
-            type="button"
-            className="ml-2 font-semibold underline"
-            onClick={() => void dashboardQuery.refetch()}
-          >
-            Retry
-          </button>
+    <div className="min-w-0 space-y-8 [overflow-wrap:anywhere]">
+      {dashboardQuery.error && dashboardQuery.data?.myCareProgrammes && dashboardQuery.data?.todaysAppointments ? (
+        <div className="flex items-center gap-2 rounded-lg bg-warning/10 px-4 py-3 text-sm text-warning" role="status">
+          <CircleAlert className="size-4 shrink-0" aria-hidden="true" />
+          <span>Dashboard information may be out of date.</span>
+          <button type="button" className="font-semibold underline" onClick={() => void dashboardQuery.refetch()}>Retry</button>
         </div>
       ) : null}
 
-      <section
-        aria-label="Work summary"
-        className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4"
-      >
-        <StatTile
-          label="Consultations today"
-          value={overview.todayConsultationsCount}
-          sublabel={`${overview.upcomingConsultationsCount} upcoming`}
-          icon={CalendarDays}
-          tone="primary"
-        />
-        <StatTile
-          label="Active patients"
-          value={overview.activePatientsCount}
-          sublabel="Across your assigned programmes"
-          icon={Users}
-        />
-        <StatTile
-          label="Care programmes"
-          value={overview.careProgrammesCount}
-          sublabel="Assigned to you"
-          icon={ClipboardList}
-        />
-        <StatTile
+      <MetricStrip>
+        <MetricCard label="Consultations today" value={overview.todayConsultationsCount} detail={`${overview.upcomingConsultationsCount} upcoming`} icon={CalendarDays} href="/consultant/consultations" />
+        <MetricCard label="Active patients" value={overview.activePatientsCount} detail="Across programmes" icon={Users} tone="teal" href="/consultant/patients" />
+        <MetricCard label="Care programmes" value={overview.careProgrammesCount} detail="Assigned to you" icon={ClipboardList} tone="violet" href="/consultant/programmes" />
+        <MetricCard
           label="Needs attention"
           value={overview.patientsRequiringAttentionCount}
-          sublabel={`${overview.openClinicalAlertsCount} alerts · ${overview.monitoringFollowUpsCount} monitoring · ${overview.baselinesToReviewCount} baselines`}
+          detail={`${overview.openClinicalAlertsCount} alerts · ${overview.monitoringFollowUpsCount} monitoring · ${overview.baselinesToReviewCount} baselines`}
           icon={CircleAlert}
-          tone={
-            overview.patientsRequiringAttentionCount > 0 ? "warning" : "success"
-          }
-          tint={overview.patientsRequiringAttentionCount > 0}
+          tone={overview.patientsRequiringAttentionCount > 0 ? "warning" : "success"}
+          href="/consultant/monitoring/alerts"
         />
-      </section>
+      </MetricStrip>
 
-      <section className="grid min-w-0 items-start gap-5 xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
-        <Panel className="min-w-0">
-          <PanelHeader>
-            <PanelTitle
-              icon={CalendarDays}
-              count={overview.todayConsultationsCount}
-              countTone="primary"
-            >
-              Today&apos;s consultations
-            </PanelTitle>
-            <ViewAllLink href="/consultant/consultations">
-              Open worklist
-            </ViewAllLink>
-          </PanelHeader>
+      <section className="grid min-w-0 items-start gap-9 xl:grid-cols-2" aria-label="Today’s work">
+        <SurfaceSection>
+          <SectionHeading
+            title="Today’s consultations"
+            description={`${overview.todayConsultationsCount} scheduled today`}
+            icon={CalendarDays}
+            action={<Link href="/consultant/consultations" className="inline-flex items-center gap-1 text-sm font-semibold text-primary hover:text-primary-800">Open worklist <ArrowRight className="size-4" /></Link>}
+          />
           {dashboardQuery.error && !dashboardQuery.data?.todaysAppointments ? (
-            <PanelEmpty>
-              <p role="alert">
-                {getGraphQLErrorMessage(
-                  dashboardQuery.error,
-                  "We couldn’t load today’s schedule.",
-                )}
-              </p>
-              <Button
-                type="button"
-                size="sm"
-                variant="secondary"
-                className="mt-3"
-                disabled={dashboardQuery.loading}
-                onClick={() => void dashboardQuery.refetch()}
-              >
-                Try again
-              </Button>
-            </PanelEmpty>
+            <EmptyState
+              className="min-h-52"
+              title="Schedule unavailable"
+              description={getGraphQLErrorMessage(dashboardQuery.error, "We couldn’t load today’s schedule.")}
+              action={<Button type="button" size="sm" variant="secondary" disabled={dashboardQuery.loading} onClick={() => void dashboardQuery.refetch()}>Try again</Button>}
+            />
           ) : dashboardQuery.loading && appointments.length === 0 ? (
-            <div className="space-y-3 p-5">
-              <div className="h-10 animate-pulse rounded bg-border/50" />
-              <div className="h-10 animate-pulse rounded bg-border/50" />
+            <div className="space-y-4 pt-4">
+              <div className="h-10 animate-pulse rounded bg-border/40" />
+              <div className="h-10 animate-pulse rounded bg-border/40" />
             </div>
           ) : appointments.length === 0 ? (
-            <PanelEmpty>
-              <p className="font-medium text-text">Your schedule is clear</p>
-              <p className="mt-1 text-sm">
-                New consultations will appear here.
-              </p>
-            </PanelEmpty>
+            <EmptyState className="min-h-32 py-5" icon={CalendarDays} title="Your schedule is clear" description="New consultations will appear here." />
           ) : (
-            <PanelList>
-              {appointments.map(({ appointment, patientName }) => (
-                <div
-                  key={appointment.id}
-                  className="flex min-w-0 items-center gap-3 px-5 py-3.5"
-                >
-                  <span className="w-12 shrink-0 text-sm font-semibold tabular-nums text-text">
-                    {formatTime(appointment.startsAt)}
-                  </span>
-                  <span className="min-w-0 flex-1">
-                    <span className="block break-words text-sm font-semibold leading-snug text-text">
-                      {patientName || "Patient"}
-                    </span>
-                    <span className="block break-words text-xs leading-snug text-muted">
-                      {label(appointment.consultationType)}
-                    </span>
-                  </span>
-                  <Badge variant={statusTone(appointment.status)} className="shrink-0">
-                    {label(appointment.status)}
-                  </Badge>
-                </div>
-              ))}
-            </PanelList>
+            <DataTable
+              label="Today's consultations"
+              rows={appointments}
+              getRowKey={(row) => row.appointment.id}
+              columns={appointmentColumns}
+              className="mt-4"
+            />
           )}
           {overview.todayConsultationsCount > appointments.length ? (
-            <div className="border-t border-border px-5 py-3 text-xs text-muted">
+            <div className="py-3 text-xs text-muted">
               Showing {appointments.length} of {overview.todayConsultationsCount} consultations.
             </div>
           ) : null}
-        </Panel>
+        </SurfaceSection>
 
-        <Panel className="min-w-0">
-          <PanelHeader className="flex-wrap">
-            <PanelTitle
-              icon={CircleAlert}
-              count={followUps?.total ?? 0}
-              countTone="warning"
-            >
-              Patient follow-ups
-            </PanelTitle>
-            {programmes.length > 1 ? (
-              <label className="sr-only" htmlFor="dashboard-programme-filter">
-                Select care programme
-              </label>
-            ) : null}
-            {programmes.length > 1 ? (
-              <select
-                id="dashboard-programme-filter"
-                value={selectedProgrammeId}
-                onChange={(event) => setProgrammeId(event.target.value)}
-                className="max-w-48 rounded-md border border-border bg-surface px-2.5 py-2 text-sm text-text"
-              >
-                {programmes.map((programme) => (
-                  <option key={programme.id} value={programme.id}>
-                    {programme.name}
-                  </option>
-                ))}
-              </select>
-            ) : null}
-          </PanelHeader>
+        <SurfaceSection>
+          <SectionHeading
+            title="Patient follow-ups"
+            description={`${followUps?.total ?? 0} patients need attention`}
+            icon={CircleAlert}
+            action={programmes.length > 1 ? (
+              <SearchableSelector id="dashboard-programme-filter" label="Care programme" hideLabel className="w-56" value={selectedProgrammeId} options={programmes.map((programme) => ({ value: programme.id, label: programme.name }))} placeholder="Select programme" onChange={setProgrammeId} />
+            ) : undefined}
+          />
           {dashboardQuery.loading && !dashboardQuery.data?.myCareProgrammes ? (
-            <div className="space-y-3 p-5">
-              <div className="h-10 animate-pulse rounded bg-border/50" />
-              <div className="h-10 animate-pulse rounded bg-border/50" />
+            <div className="space-y-4 pt-4">
+              <div className="h-10 animate-pulse rounded bg-border/40" />
+              <div className="h-10 animate-pulse rounded bg-border/40" />
             </div>
           ) : dashboardQuery.error && !dashboardQuery.data?.myCareProgrammes ? (
-            <PanelEmpty>
-              <p role="alert" className="text-warning">
-                {getGraphQLErrorMessage(
-                  dashboardQuery.error,
-                  "We couldn’t load your assigned programmes.",
-                )}
-              </p>
-              <Button
-                type="button"
-                size="sm"
-                variant="secondary"
-                className="mt-3"
-                disabled={dashboardQuery.loading}
-                onClick={() => void dashboardQuery.refetch()}
-              >
-                Try again
-              </Button>
-            </PanelEmpty>
+            <EmptyState
+              className="min-h-52"
+              title="Programmes unavailable"
+              description={getGraphQLErrorMessage(dashboardQuery.error, "We couldn’t load your assigned programmes.")}
+              action={<Button type="button" size="sm" variant="secondary" disabled={dashboardQuery.loading} onClick={() => void dashboardQuery.refetch()}>Try again</Button>}
+            />
           ) : !programmes.length ? (
-            <PanelEmpty>
-              <p className="font-medium text-text">
-                No assigned programmes yet
-              </p>
-              <p className="mt-1 text-sm">
-                Create a programme to start organizing patients into cohorts.
-              </p>
-              <Button
-                href="/consultant/programmes/setup"
-                size="sm"
-                className="mt-4"
-              >
-                Create a programme
-              </Button>
-            </PanelEmpty>
+            <EmptyState
+              className="min-h-36 py-5"
+              icon={ClipboardList}
+              title="No assigned programmes yet"
+              description="Create a programme to start organizing patients into cohorts."
+              action={<Button href="/consultant/programmes/setup" size="sm">Create a programme</Button>}
+            />
           ) : followUpsQuery.error ? (
-            <PanelEmpty>
-              <p role="alert" className="text-warning">
-                {getGraphQLErrorMessage(
-                  followUpsQuery.error,
-                  "We couldn’t load follow-ups for this programme.",
-                )}
-              </p>
-              <Button
-                type="button"
-                size="sm"
-                variant="secondary"
-                className="mt-3"
-                disabled={followUpsQuery.loading}
-                onClick={() => void followUpsQuery.refetch()}
-              >
-                Try again
-              </Button>
-            </PanelEmpty>
+            <EmptyState
+              className="min-h-52"
+              title="Follow-ups unavailable"
+              description={getGraphQLErrorMessage(followUpsQuery.error, "We couldn’t load follow-ups for this programme.")}
+              action={<Button type="button" size="sm" variant="secondary" disabled={followUpsQuery.loading} onClick={() => void followUpsQuery.refetch()}>Try again</Button>}
+            />
           ) : followUpsQuery.loading && !followUps ? (
-            <div className="space-y-3 p-5">
-              <div className="h-10 animate-pulse rounded bg-border/50" />
-              <div className="h-10 animate-pulse rounded bg-border/50" />
+            <div className="space-y-4 pt-4">
+              <div className="h-10 animate-pulse rounded bg-border/40" />
+              <div className="h-10 animate-pulse rounded bg-border/40" />
             </div>
           ) : !followUps?.items.length ? (
-            <PanelEmpty>
-              <p className="font-medium text-text">
-                No patients need follow-up
-              </p>
-              <p className="mt-1 text-sm">
-                You&apos;re up to date for this programme.
-              </p>
-            </PanelEmpty>
+            <EmptyState className="min-h-32 py-5" icon={CircleAlert} title="You’re up to date" description="No patients need follow-up for this programme." />
           ) : (
-            <PanelList>
-              {followUps.items.map((patient) => (
-                <Link
-                  key={patient.enrolmentId}
-                  href={`/consultant/patients/${patient.patientId}`}
-                  className="flex min-w-0 items-start gap-3 px-5 py-3.5 transition hover:bg-background"
-                >
-                  <span
-                    className={cn(
-                      "mt-1 size-2 shrink-0 rounded-full",
-                      patient.highestActiveAlertSeverity
-                        ? "bg-danger"
-                        : "bg-warning",
-                    )}
-                  />
-                  <span className="min-w-0 flex-1">
-                    <span className="block break-words text-sm font-semibold leading-snug text-text">
-                      {patient.patientDisplayName}
-                    </span>
-                    <span className="mt-0.5 block break-words text-xs leading-snug text-muted">
-                      {label(
-                        patient.primaryAttentionReason ||
-                          patient.attentionReasons[0],
-                      )}
-                    </span>
-                  </span>
-                  {patient.activeClinicalAlertCount > 0 ? (
-                    <Badge variant="danger">
-                      {patient.activeClinicalAlertCount} alert
-                      {patient.activeClinicalAlertCount === 1 ? "" : "s"}
-                    </Badge>
-                  ) : null}
-                </Link>
-              ))}
-            </PanelList>
+            <DataTable
+              label="Patients needing follow-up"
+              rows={followUps.items}
+              getRowKey={(patient) => patient.enrolmentId}
+              columns={followUpColumns}
+              className="mt-4"
+            />
           )}
           {selectedProgrammeId && (followUps?.total ?? 0) > 5 ? (
-            <div className="border-t border-border px-5 py-3">
-              <Link
-                href={`/consultant/programmes/${selectedProgrammeId}`}
-                className="inline-flex items-center gap-1 text-sm font-medium text-primary hover:underline"
-              >
+            <div className="py-3">
+              <Link href={`/consultant/programmes/${selectedProgrammeId}`} className="inline-flex items-center gap-1 text-sm font-semibold text-primary hover:text-primary-800">
                 View programme patients <ArrowRight className="size-3.5" />
               </Link>
             </div>
           ) : null}
-        </Panel>
+        </SurfaceSection>
       </section>
     </div>
   );

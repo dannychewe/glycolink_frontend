@@ -47,25 +47,6 @@ export const PCQ_FOR_APPOINTMENT_QUERY = gql`
   }
 `;
 
-export const ACTIVE_PCQ_TEMPLATE_QUERY = gql`
-  query ConsultantActivePCQTemplate($consultationType: String) {
-    activePcqTemplate(consultationType: $consultationType) {
-      id
-      name
-      consultationType
-      status
-      specialtyId
-      isGlobal
-      versions {
-        id
-        versionNumber
-        isCurrent
-        publishedAt
-      }
-    }
-  }
-`;
-
 export const ACTIVE_PCQ_TEMPLATE_VERSION_QUERY = gql`
   query ConsultantActivePCQTemplateVersion($consultationType: String) {
     activePcqTemplateVersion(consultationType: $consultationType) {
@@ -78,6 +59,7 @@ export const ACTIVE_PCQ_TEMPLATE_VERSION_QUERY = gql`
         name
         consultationType
         status
+        isBaseline
         isGlobal
       }
       questions {
@@ -178,6 +160,7 @@ export const PCQ_TEMPLATES_QUERY = gql`
       name
       consultationType
       status
+      isBaseline
       specialtyId
       isGlobal
       versions {
@@ -197,6 +180,7 @@ export const PCQ_TEMPLATE_DETAIL_QUERY = gql`
       name
       consultationType
       status
+      isBaseline
       specialtyId
       isGlobal
       versions {
@@ -225,6 +209,7 @@ export const CREATE_PCQ_TEMPLATE_MUTATION = gql`
         name
         consultationType
         status
+        isBaseline
         specialtyId
         isGlobal
         versions {

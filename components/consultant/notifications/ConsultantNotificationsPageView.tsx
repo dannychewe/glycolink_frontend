@@ -10,6 +10,9 @@ import {
 } from "@/lib/consultant/notifications-graphql";
 import { ConsultantNotificationTypeBadge } from "@/components/consultant/notifications/ConsultantNotificationTypeBadge";
 import { Button } from "@/components/ui/button";
+import { EmptyState } from "@/components/ui/empty-state";
+import { InlineNotice } from "@/components/ui/inline-notice";
+import { PaginationControls } from "@/components/ui/pagination-controls";
 import { getGraphQLErrorMessage } from "@/lib/auth/session";
 
 const PAGE_SIZE = 20;
@@ -81,10 +84,9 @@ export function ConsultantNotificationsPageView() {
 
   if (error) {
     return (
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-danger/20 bg-danger/5 px-4 py-4 text-sm">
-        <p role="alert" className="text-danger">{getGraphQLErrorMessage(error, "We couldn’t load notifications.")}</p>
-        <Button type="button" size="sm" variant="secondary" disabled={loading} onClick={() => void refetch()}>Try again</Button>
-      </div>
+      <InlineNotice tone="error" action={<Button type="button" size="sm" variant="secondary" disabled={loading} onClick={() => void refetch()}>Try again</Button>}>
+        {getGraphQLErrorMessage(error, "We couldn’t load notifications.")}
+      </InlineNotice>
     );
   }
 
@@ -107,20 +109,16 @@ export function ConsultantNotificationsPageView() {
       </div>
 
       {items.length === 0 ? (
-        <div className="flex flex-col items-center gap-3 rounded-lg border border-dashed border-border bg-surface px-6 py-16 text-center">
-          <Bell className="size-8 text-muted/40" />
-          <p className="text-sm font-medium text-text">No notifications</p>
-          <p className="text-xs text-muted">You&apos;re all caught up.</p>
-        </div>
+        <div className="rounded-2xl bg-white"><EmptyState icon={Bell} title="You’re all caught up" description="New notifications will appear here." /></div>
       ) : (
-        <div className="divide-y divide-border overflow-hidden rounded-lg border border-border bg-surface">
+        <div className="divide-y divide-border/70 overflow-hidden rounded-2xl bg-white">
           {items.map((notification) => (
             <button
               key={notification.id}
               type="button"
               onClick={() => handleMarkRead(notification.id, notification.isRead)}
               className={`flex w-full flex-col gap-3 px-5 py-4 text-left transition hover:bg-background sm:flex-row sm:items-start sm:justify-between ${
-                notification.isRead ? "bg-surface" : "bg-primary/5"
+              notification.isRead ? "bg-white" : "bg-primary/[0.035]"
               }`}
             >
               <div className="flex min-w-0 items-start gap-3">
@@ -157,27 +155,7 @@ export function ConsultantNotificationsPageView() {
       )}
 
       {totalPages > 1 ? (
-        <div className="flex items-center justify-between">
-          <Button
-            variant="secondary"
-            size="sm"
-            onClick={() => setPage((p) => Math.max(1, p - 1))}
-            disabled={page === 1}
-          >
-            Previous
-          </Button>
-          <p className="text-xs text-muted">
-            Page {page} of {totalPages}
-          </p>
-          <Button
-            variant="secondary"
-            size="sm"
-            onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
-            disabled={page >= totalPages}
-          >
-            Next
-          </Button>
-        </div>
+        <PaginationControls page={page} pageCount={totalPages} onPageChange={setPage} />
       ) : null}
     </div>
   );

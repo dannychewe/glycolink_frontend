@@ -2,7 +2,7 @@
 
 import { FormEvent, useEffect, useMemo, useRef, useState } from "react";
 import { useMutation, useQuery } from "@apollo/client";
-import { Camera, ShieldCheck, Clock, Upload, CheckCircle, AlertCircle, FileText } from "lucide-react";
+import { Camera, ShieldCheck, Clock, Upload, FileText } from "lucide-react";
 import { getGraphQLErrorCode, getGraphQLErrorMessage } from "@/features/auth/auth-context";
 import {
   CREATE_PROVIDER_PROFILE_MUTATION,
@@ -17,7 +17,6 @@ import {
   UPLOAD_PROVIDER_PROFILE_PICTURE_MUTATION,
   UPLOAD_PROVIDER_LICENSE_MUTATION,
 } from "@/lib/consultant/provider-lifecycle-graphql";
-import { MY_CONSULTANT_ORGANIZATIONS_QUERY } from "@/lib/consultant/organization-graphql";
 import { Button } from "@/components/ui/button";
 import { PageHeader } from "@/components/ui/page-header";
 import { Input } from "@/components/ui/input";
@@ -26,6 +25,9 @@ import { Textarea } from "@/components/ui/textarea";
 import { Badge } from "@/components/ui/badge";
 import { FileDropZone } from "@/components/ui/file-drop-zone";
 import { cn } from "@/lib/utils/cn";
+import { InlineNotice } from "@/components/ui/inline-notice";
+import { SurfaceSection } from "@/components/ui/surface-section";
+import { DetailModal } from "@/components/ui/detail-modal";
 
 // ─── Types ───────────────────────────────────────────────
 
@@ -217,18 +219,7 @@ function SpecialtyCheckboxList({
 function AlertBanner({ alert, onDismiss }: { alert: AlertState; onDismiss: () => void }) {
   if (!alert) return null;
   const isError = alert.type === "error";
-  return (
-    <div
-      className={cn(
-        "flex items-start gap-3 rounded-lg border px-4 py-3.5",
-        isError ? "border-danger/30 bg-danger/5 text-danger" : "border-success/30 bg-success/5 text-success",
-      )}
-    >
-      {isError ? <AlertCircle className="mt-0.5 size-4 shrink-0" /> : <CheckCircle className="mt-0.5 size-4 shrink-0" />}
-      <p className="flex-1 text-sm">{alert.message}</p>
-      <button type="button" onClick={onDismiss} className="text-xs opacity-60 hover:opacity-100">✕</button>
-    </div>
-  );
+  return <InlineNotice tone={isError ? "error" : "success"} action={<button type="button" onClick={onDismiss} className="text-xs font-medium">Dismiss</button>}>{alert.message}</InlineNotice>;
 }
 
 function ProfileAvatar({
@@ -293,6 +284,7 @@ type Tab = "profile" | "credentials";
 
 export function ProviderLifecycleManager() {
   const [activeTab, setActiveTab] = useState<Tab>("profile");
+  const [licenseFormOpen, setLicenseFormOpen] = useState(false);
   const [alert, setAlert] = useState<AlertState>(null);
   const [profileForm, setProfileForm] = useState({
     displayName: "",
@@ -303,7 +295,6 @@ export function ProviderLifecycleManager() {
     consultationFeeFollowup: "",
     certificateExpiryDate: "",
     telemedApprovalExpiryDate: "",
-    organizationId: "",
   });
   const [licenseForm, setLicenseForm] = useState({
     licenseType: "hpcz",
@@ -334,12 +325,6 @@ export function ProviderLifecycleManager() {
       variables: { warningWindowDays: 60 },
       fetchPolicy: "network-only",
     });
-
-  const { data: orgsData } = useQuery<{
-    myConsultantOrganizations: { id: string; name: string; type: string }[];
-  }>(MY_CONSULTANT_ORGANIZATIONS_QUERY, { fetchPolicy: "cache-first" });
-
-  const organizations = orgsData?.myConsultantOrganizations ?? [];
 
   const profile = providerData?.myProviderProfile ?? null;
   const status = statusData?.providerStatusSummary ?? null;
@@ -372,7 +357,6 @@ export function ProviderLifecycleManager() {
       consultationFeeFollowup: profile.consultationFeeFollowup ?? "",
       certificateExpiryDate: profile.certificateExpiryDate ?? "",
       telemedApprovalExpiryDate: profile.telemedApprovalExpiryDate ?? "",
-      organizationId: profile.organization?.id ?? "",
     });
   }, [profile]);
 
@@ -423,7 +407,6 @@ export function ProviderLifecycleManager() {
       consultationFeeFollowup: profileForm.consultationFeeFollowup || undefined,
       certificateExpiryDate: profileForm.certificateExpiryDate || undefined,
       telemedApprovalExpiryDate: profileForm.telemedApprovalExpiryDate || undefined,
-      organizationId: profileForm.organizationId || undefined,
     };
   }
 
@@ -523,6 +506,7 @@ export function ProviderLifecycleManager() {
       setLicenseForm({ licenseType: "hpcz", expiryDate: "", issuedAt: "", file: null });
       setLicenseFileKey((k) => k + 1);
       await refreshAll();
+      setLicenseFormOpen(false);
       setAlert({ type: "success", message: "License uploaded successfully." });
     } catch (error) {
       setAlert({ type: "error", message: mapProviderError(error) });
@@ -539,7 +523,6 @@ export function ProviderLifecycleManager() {
   return (
     <div className="space-y-6">
       <PageHeader
-        eyebrow="Consultant Workspace"
         title="My Profile"
         description="Manage your provider identity, credentials, and availability settings."
       />
@@ -548,7 +531,7 @@ export function ProviderLifecycleManager() {
 
       {/* Profile header card */}
       {!providerMissing ? (
-        <div className="rounded-lg border border-border bg-surface p-5 sm:p-6">
+        <SurfaceSection>
           <div className="flex flex-col gap-5 sm:flex-row sm:items-start sm:justify-between">
             <div className="flex items-center gap-4">
               <ProfileAvatar
@@ -570,9 +553,7 @@ export function ProviderLifecycleManager() {
                 {profile?.subSpecialties && profile.subSpecialties.length > 0 ? (
                   <p className="text-xs text-muted">{profile.subSpecialties.join(", ")}</p>
                 ) : null}
-                {profile?.organization?.name ? (
-                  <p className="text-xs text-muted">{profile.organization.name}</p>
-                ) : null}
+                <p className="text-xs text-muted">{profile?.organization?.name ?? "Naje Health"}</p>
                 <div className="flex flex-wrap items-center gap-2 pt-0.5">
                   <Badge variant={statusVariant(profile?.status ?? null)}>
                     {profile?.status ?? "No status"}
@@ -655,19 +636,19 @@ export function ProviderLifecycleManager() {
               </div>
             </div>
           ) : null}
-        </div>
+        </SurfaceSection>
       ) : (
-        <div className="rounded-lg border border-dashed border-border bg-surface px-6 py-8 text-center">
+        <SurfaceSection className="text-center">
           <p className="text-base font-semibold text-text">No provider profile yet</p>
           <p className="mt-1 text-sm text-muted">
             Fill in your details below to create your provider profile and start accepting patients.
           </p>
-        </div>
+        </SurfaceSection>
       )}
 
       {/* Tabs */}
-      <div className="border-b border-border">
-        <nav className="-mb-px flex gap-6">
+      <div className="inline-flex max-w-full flex-wrap gap-1 rounded-2xl bg-slate-100 p-1">
+        <nav className="flex flex-wrap gap-1" aria-label="Profile sections">
           {([
             { key: "profile", label: "Profile Details" },
             { key: "credentials", label: "Credentials & Licenses" },
@@ -677,13 +658,13 @@ export function ProviderLifecycleManager() {
               type="button"
               onClick={() => setActiveTab(tab.key)}
               className={cn(
-                "pb-3 text-sm font-medium transition",
+                "rounded-xl px-4 py-2 text-sm font-medium transition",
                 activeTab === tab.key
-                  ? "border-b-2 border-primary text-primary"
-                  : "text-muted hover:text-text",
+                  ? "bg-white text-primary-700"
+                  : "text-muted hover:bg-white/70 hover:text-text",
               )}
             >
-              {tab.label}
+                {tab.label}
             </button>
           ))}
         </nav>
@@ -691,7 +672,7 @@ export function ProviderLifecycleManager() {
 
       {/* Profile Details tab */}
       {activeTab === "profile" ? (
-        <form className="space-y-6" onSubmit={(e) => void handleSaveProfile(e)}>
+        <form className="space-y-6 rounded-2xl bg-white p-5 sm:p-6" onSubmit={(e) => void handleSaveProfile(e)}>
           <div className="grid gap-5 sm:grid-cols-2">
             <div className="space-y-2">
               <Label htmlFor="displayName">
@@ -763,20 +744,9 @@ export function ProviderLifecycleManager() {
             </div>
 
             <div className="space-y-2">
-              <Label htmlFor="organizationId">Organization</Label>
-              <select
-                id="organizationId"
-                className="flex h-11 w-full rounded-xl border border-border bg-background px-3 text-sm text-text outline-none transition focus:border-primary focus:ring-2 focus:ring-primary/20"
-                value={profileForm.organizationId}
-                onChange={(e) => setProfileForm((p) => ({ ...p, organizationId: e.target.value }))}
-              >
-                <option value="">— No organization —</option>
-                {organizations.map((org) => (
-                  <option key={org.id} value={org.id}>
-                    {org.name} ({org.type})
-                  </option>
-                ))}
-              </select>
+              <Label>Organization</Label>
+              <div className="flex h-11 items-center rounded-xl bg-slate-50 px-3 text-sm font-medium text-text">{profile?.organization?.name ?? "Naje Health"}</div>
+              <p className="text-xs text-muted">Consultant profiles belong to Naje Health.</p>
             </div>
 
             <div className="space-y-2">
@@ -892,15 +862,12 @@ export function ProviderLifecycleManager() {
             </div>
 
             {(status?.expiryWarnings ?? []).length === 0 ? (
-              <div className="rounded-lg border border-success/25 bg-success/5 px-5 py-5">
-                <div className="flex items-center gap-2 text-sm font-medium text-success">
-                  <ShieldCheck className="size-4" />
-                  All credentials are valid
+              <InlineNotice tone="success" className="rounded-2xl">
+                <div>
+                  <p className="font-medium">All credentials are valid</p>
+                  <p className="mt-1 text-xs opacity-80">No expiring or expired credentials in the next 60 days.</p>
                 </div>
-                <p className="mt-1 text-xs text-muted">
-                  No expiring or expired credentials in the next 60 days.
-                </p>
-              </div>
+              </InlineNotice>
             ) : (
               <div className="space-y-2">
                 {(status?.expiryWarnings ?? []).map((w) => (
@@ -938,15 +905,15 @@ export function ProviderLifecycleManager() {
           {/* Verification dates */}
           {status ? (
             <div className="grid gap-3 sm:grid-cols-3">
-              <div className="rounded-lg border border-border bg-surface px-4 py-4">
+              <div className="rounded-xl bg-white px-4 py-4">
                 <p className="text-xs font-medium uppercase tracking-[0.14em] text-muted">Verified At</p>
                 <p className="mt-1.5 text-sm font-semibold text-text">{formatDate(status.verifiedAt)}</p>
               </div>
-              <div className="rounded-lg border border-border bg-surface px-4 py-4">
+              <div className="rounded-xl bg-white px-4 py-4">
                 <p className="text-xs font-medium uppercase tracking-[0.14em] text-muted">Verification Status</p>
                 <p className="mt-1.5 text-sm font-semibold text-text">{status.verificationStatus ?? "Pending"}</p>
               </div>
-              <div className="rounded-lg border border-border bg-surface px-4 py-4">
+              <div className="rounded-xl bg-white px-4 py-4">
                 <p className="text-xs font-medium uppercase tracking-[0.14em] text-muted">Suspended At</p>
                 <p className="mt-1.5 text-sm font-semibold text-text">{formatDate(status.suspendedAt)}</p>
               </div>
@@ -955,16 +922,20 @@ export function ProviderLifecycleManager() {
 
           {/* License upload */}
           <div className="space-y-3">
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div className="flex items-center gap-2">
               <span className="flex size-7 items-center justify-center rounded-lg bg-primary/10 text-primary">
                 <FileText className="size-3.5" />
               </span>
               <h2 className="text-base font-semibold text-text">Upload License Document</h2>
+              </div>
+              <Button type="button" variant="secondary" size="sm" onClick={() => setLicenseFormOpen(true)}><Upload className="size-4" />Upload license</Button>
             </div>
 
+            {licenseFormOpen ? <DetailModal title="Upload license document" subtitle="Add a current professional license to your profile." onClose={() => { if (!isUploadingLicense) setLicenseFormOpen(false); }} className="sm:max-w-2xl">
             <form
               onSubmit={(e) => void handleUploadLicense(e)}
-              className="rounded-lg border border-border bg-surface p-5 sm:p-6"
+              className="space-y-4"
             >
               <div className="grid gap-4 sm:grid-cols-2">
                 <div className="space-y-2">
@@ -1016,13 +987,15 @@ export function ProviderLifecycleManager() {
                 </div>
               </div>
 
-              <div className="mt-4">
+              <div className="flex justify-end gap-2 pt-2">
+                <Button type="button" variant="secondary" disabled={isUploadingLicense} onClick={() => setLicenseFormOpen(false)}>Cancel</Button>
                 <Button type="submit" variant="primary" disabled={isUploadingLicense} className="gap-2">
                   <Upload className="size-4" />
                   {isUploadingLicense ? "Uploading..." : "Upload License"}
                 </Button>
               </div>
             </form>
+            </DetailModal> : null}
           </div>
         </div>
       ) : null}

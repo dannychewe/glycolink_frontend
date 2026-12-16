@@ -209,7 +209,7 @@ export function StepAvailability() {
           "flex items-center gap-2 rounded-xl px-5 py-2.5 text-sm font-medium transition",
           saving || !isDirty
             ? "cursor-not-allowed bg-surface text-muted ring-1 ring-border"
-            : "bg-primary text-white hover:bg-primary/90 shadow-sm",
+            : "bg-primary text-white hover:bg-primary/90",
         )}
       >
         {saving ? <Loader2 className="size-4 animate-spin" /> : null}

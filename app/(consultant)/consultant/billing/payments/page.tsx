@@ -1,10 +1,6 @@
-import { ProgrammeBillingDashboard } from "@/components/consultant/billing/ProgrammeBillingDashboard";
+import { ProgrammePaymentHistory } from "@/components/consultant/billing/ProgrammePaymentHistory";
 import { ProgrammeBillingTabs } from "@/components/consultant/billing/ProgrammeBillingTabs";
-import {
-  ProgrammeAccessSummary,
-  ProgrammePermissionGate,
-} from "@/components/consultant/programmes/ProgrammePermissionGate";
-import { ProgrammePermissionNotice } from "@/components/consultant/programmes/ProgrammePermissionNotice";
+import { ProgrammePermissionGate } from "@/components/consultant/programmes/ProgrammePermissionGate";
 import { Container } from "@/components/ui/container";
 import { PageHeader } from "@/components/ui/page-header";
 
@@ -13,18 +9,16 @@ export default function ConsultantBillingPaymentsPage() {
     <Container className="space-y-6 py-2">
       <PageHeader
         eyebrow="Collections"
-        title="Payment status"
-        description="Browse payment intents and open a detail view to review or refresh their latest status."
+        title="Programme payments"
+        description="Search and review payment status for programme invoices."
         breadcrumbs={[
           { label: "Programme billing", href: "/consultant/billing" },
           { label: "Payments" },
         ]}
       />
       <ProgrammeBillingTabs active="payments" />
-      <ProgrammeAccessSummary />
-      <ProgrammePermissionNotice scope="billing" />
       <ProgrammePermissionGate permissions={["billing.view"]}>
-        <ProgrammeBillingDashboard workflow="payments" />
+        <ProgrammePaymentHistory />
       </ProgrammePermissionGate>
     </Container>
   );

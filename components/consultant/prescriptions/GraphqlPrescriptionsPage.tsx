@@ -1,155 +1,95 @@
 "use client";
 
+import { useState } from "react";
 import { useQuery } from "@apollo/client";
-import { Pill } from "lucide-react";
-import { ACTIVE_MEDICATIONS_QUERY } from "@/lib/consultant/prescriptions-graphql";
+import { Pill, Search } from "lucide-react";
+import { PROVIDER_ACTIVE_MEDICATIONS_PAGE_QUERY, FREQUENCY_OPTIONS, ROUTE_OPTIONS } from "@/lib/consultant/prescriptions-graphql";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { DataTable, type DataTableColumn } from "@/components/ui/data-table";
+import { EmptyState } from "@/components/ui/empty-state";
+import { InlineNotice } from "@/components/ui/inline-notice";
+import { PageToolbar } from "@/components/ui/page-toolbar";
+import { PaginationControls } from "@/components/ui/pagination-controls";
+import { SurfaceSection } from "@/components/ui/surface-section";
 import { getGraphQLErrorMessage } from "@/lib/auth/session";
-import { FREQUENCY_OPTIONS, ROUTE_OPTIONS } from "@/lib/consultant/prescriptions-graphql";
+
+const PAGE_SIZE = 25;
 
 type ActiveMedication = {
   id: string;
-  prescriptionId: string;
-  encounterId: string | null;
-  providerId: string | null;
+  prescriptionId: string | null;
+  encounterId: string;
+  patientId: string;
+  patientName: string;
   drugName: string;
-  dosage: string;
-  frequency: string;
-  duration: string | null;
+  dosage: string | null;
+  frequency: string | null;
+  duration: number | null;
   route: string | null;
   instructions: string | null;
   status: string;
   issuedAt: string;
 };
 
+type ActiveMedicationPage = {
+  items: ActiveMedication[];
+  total: number;
+  page: number;
+  limit: number;
+};
+
 function formatDate(value: string) {
-  const d = new Date(value);
-  if (Number.isNaN(d.getTime())) return value;
-  return d.toLocaleDateString("en-ZM", { month: "short", day: "numeric", year: "numeric" });
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return value;
+  return date.toLocaleDateString("en-ZM", { month: "short", day: "numeric", year: "numeric" });
 }
 
-function formatFrequency(value: string) {
-  return FREQUENCY_OPTIONS.find((o) => o.value === value)?.label ?? value.replace(/_/g, " ").toLowerCase();
+function formatFrequency(value: string | null) {
+  if (!value) return "Frequency not set";
+  return FREQUENCY_OPTIONS.find((option) => option.value === value.toUpperCase())?.label ?? value.replace(/_/g, " ").toLowerCase();
 }
 
 function formatRoute(value: string | null) {
   if (!value) return null;
-  return ROUTE_OPTIONS.find((o) => o.value === value)?.label ?? value;
+  return ROUTE_OPTIONS.find((option) => option.value === value.toUpperCase())?.label ?? value;
 }
 
-function statusVariant(status: string): "success" | "danger" | "secondary" {
-  const s = status.toUpperCase();
-  if (s === "ACTIVE") return "success";
-  if (s === "REVOKED" || s === "DISCONTINUED") return "danger";
-  return "secondary";
+function formatStatus(value: string) {
+  return value.toLowerCase().replace(/\b\w/g, (letter) => letter.toUpperCase());
 }
 
 export function GraphqlPrescriptionsPage() {
-  const { data, loading, error, refetch } = useQuery<{ activeMedications: ActiveMedication[] }>(
-    ACTIVE_MEDICATIONS_QUERY,
-    { fetchPolicy: "network-only" },
+  const [search, setSearch] = useState("");
+  const [page, setPage] = useState(1);
+  const { data, loading, error, refetch } = useQuery<{ providerActiveMedicationsPage: ActiveMedicationPage }>(
+    PROVIDER_ACTIVE_MEDICATIONS_PAGE_QUERY,
+    { variables: { page, limit: PAGE_SIZE, search: search.trim() || undefined }, fetchPolicy: "cache-and-network" },
   );
-
-  const medications = data?.activeMedications ?? [];
-
-  if (loading) {
-    return (
-      <div className="space-y-3">
-        {Array.from({ length: 4 }).map((_, i) => (
-          <div key={i} className="h-20 animate-pulse rounded-lg bg-border/40" />
-        ))}
-      </div>
-    );
-  }
-
-  if (error) {
-    return (
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-danger/20 bg-danger/5 px-4 py-4 text-sm">
-        <p role="alert" className="text-danger">{getGraphQLErrorMessage(error, "We couldn’t load active medications.")}</p>
-        <Button type="button" size="sm" variant="secondary" disabled={loading} onClick={() => void refetch()}>Try again</Button>
-      </div>
-    );
-  }
-
-  if (medications.length === 0) {
-    return (
-      <div className="space-y-5">
-        <div className="rounded-lg border border-primary/20 bg-primary/5 px-5 py-4 text-sm text-text">
-          <p className="font-medium">Prescriptions are issued from within the consultation workspace.</p>
-          <p className="mt-1 text-muted">
-            Finalize an encounter, then use the Prescriptions tab to issue medications for that session.
-          </p>
-          <Button href="/consultant/consultations" variant="secondary" size="sm" className="mt-3">
-            Go to Consultations
-          </Button>
-        </div>
-        <div className="flex flex-col items-center gap-3 rounded-lg border border-dashed border-border bg-surface px-6 py-12 text-center">
-          <Pill className="size-8 text-muted/40" />
-          <p className="text-sm font-medium text-text">No active medications</p>
-          <p className="text-xs text-muted">Active prescriptions will appear here once issued.</p>
-        </div>
-      </div>
-    );
-  }
+  const result = data?.providerActiveMedicationsPage;
+  const medications = result?.items ?? [];
+  const pageCount = Math.max(1, Math.ceil((result?.total ?? 0) / PAGE_SIZE));
+  const columns: DataTableColumn<ActiveMedication>[] = [
+    { key: "medicine", header: "Medication", render: (item) => <div><p className="font-semibold text-ink">{item.drugName}</p><p className="mt-1 text-xs text-muted">{item.dosage || "Dose not set"}{item.duration ? ` · ${item.duration} days` : ""}</p></div> },
+    { key: "patient", header: "Patient", render: (item) => <span className="font-medium text-text">{item.patientName}</span> },
+    { key: "schedule", header: "Schedule", className: "text-sm text-muted", render: (item) => <div><p>{formatFrequency(item.frequency)}</p>{item.route ? <p className="mt-1 text-xs">{formatRoute(item.route)}</p> : null}</div> },
+    { key: "status", header: "Status", render: (item) => <Badge variant="success">{formatStatus(item.status)}</Badge> },
+    { key: "issued", header: "Issued", className: "whitespace-nowrap text-sm tabular-nums text-muted", render: (item) => formatDate(item.issuedAt) },
+    { key: "action", header: "", className: "w-40 text-right", headerClassName: "w-40", render: (item) => <Button href={`/consultant/consultations/${item.encounterId}`} variant="secondary" size="sm">View encounter</Button> },
+  ];
 
   return (
-    <div className="space-y-5">
-      <div className="rounded-lg border border-primary/20 bg-primary/5 px-5 py-4 text-sm text-text">
-        <p className="font-medium">Issue prescriptions from the consultation workspace.</p>
-        <p className="mt-1 text-muted">
-          To prescribe medications, finalize an encounter and use the Prescriptions tab.
-        </p>
-        <Button href="/consultant/consultations" variant="secondary" size="sm" className="mt-3">
-          Go to Consultations
-        </Button>
-      </div>
-
-      <div className="flex items-center justify-between">
-        <p className="text-sm text-muted">
-          {medications.length} active medication{medications.length !== 1 ? "s" : ""}
-        </p>
-      </div>
-
-      <div className="space-y-3">
-        {medications.map((med) => (
-          <div
-            key={med.id}
-            className="rounded-lg border-l-4 border-l-success/50 bg-surface px-5 py-4"
-          >
-            <div className="flex flex-wrap items-start justify-between gap-3">
-              <div className="space-y-1">
-                <div className="flex flex-wrap items-center gap-2">
-                  <p className="text-base font-semibold text-text">{med.drugName}</p>
-                  <Badge variant={statusVariant(med.status)}>{med.status}</Badge>
-                </div>
-                <div className="flex flex-wrap gap-3 text-sm text-muted">
-                  <span className="font-medium text-text">{med.dosage}</span>
-                  <span>{formatFrequency(med.frequency)}</span>
-                  {med.route ? <span>{formatRoute(med.route)}</span> : null}
-                  {med.duration ? <span>for {med.duration}</span> : null}
-                </div>
-                {med.instructions ? (
-                  <p className="text-xs text-muted italic">{med.instructions}</p>
-                ) : null}
-              </div>
-              <p className="text-xs text-muted">Issued {formatDate(med.issuedAt)}</p>
-            </div>
-
-            {med.encounterId ? (
-              <div className="mt-3 border-t border-border pt-3">
-                <Button
-                  href={`/consultant/consultations/${med.encounterId}`}
-                  variant="ghost"
-                  size="sm"
-                >
-                  View Encounter
-                </Button>
-              </div>
-            ) : null}
-          </div>
-        ))}
-      </div>
-    </div>
+    <SurfaceSection className="space-y-5">
+      <PageToolbar
+        search={<div className="relative min-w-48"><Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted" aria-hidden="true" /><Input aria-label="Search medications or patients" value={search} onChange={(event) => { setSearch(event.target.value); setPage(1); }} placeholder="Search patient or medication" className="bg-white pl-9" /></div>}
+        actions={<><span className="text-sm text-muted">{result?.total ?? 0} active medications</span><Button href="/consultant/consultations" variant="secondary" size="sm">Go to consultations</Button></>}
+      />
+      {error ? <InlineNotice tone="error" action={<Button type="button" size="sm" variant="secondary" disabled={loading} onClick={() => void refetch()}>Retry</Button>}>{getGraphQLErrorMessage(error, "Could not load prescriptions.")}</InlineNotice> : null}
+      {loading && !result ? <div className="space-y-2" aria-label="Loading prescriptions">{Array.from({ length: 4 }).map((_, index) => <div key={index} className="h-14 animate-pulse rounded-xl bg-slate-100" />)}</div> : null}
+      {!loading && !error && medications.length === 0 ? <EmptyState icon={Pill} title={search.trim() ? "No matching medications" : "No active medications"} description="Prescriptions issued from finalized encounters will appear here." /> : null}
+      {medications.length > 0 ? <DataTable label="Active medication orders" rows={medications} columns={columns} getRowKey={(item) => item.id} tableClassName="min-w-[58rem] text-sm" /> : null}
+      {result && medications.length > 0 && pageCount > 1 ? <PaginationControls page={page} pageCount={pageCount} onPageChange={setPage} /> : null}
+    </SurfaceSection>
   );
 }

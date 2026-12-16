@@ -1,9 +1,5 @@
 import { ProgrammeReportingDashboard } from "@/components/consultant/programmes/ProgrammeReportingDashboard";
-import {
-  ProgrammeAccessSummary,
-  ProgrammePermissionGate,
-} from "@/components/consultant/programmes/ProgrammePermissionGate";
-import { ProgrammePermissionNotice } from "@/components/consultant/programmes/ProgrammePermissionNotice";
+import { ProgrammePermissionGate } from "@/components/consultant/programmes/ProgrammePermissionGate";
 import { Container } from "@/components/ui/container";
 import { PageHeader } from "@/components/ui/page-header";
 
@@ -13,11 +9,9 @@ export default function ConsultantReportsPage() {
       <PageHeader
         eyebrow="Care operations"
         title="Programme reports"
-        description="Review adherence, work queue performance, operational trends, and programme comparison for diabetes continuity care."
+        description="Review programme adherence, care team workload, clinical response times, and operational trends."
       />
 
-      <ProgrammeAccessSummary />
-      <ProgrammePermissionNotice scope="reporting" />
       <ProgrammePermissionGate permissions={["reports.view"]}>
         <ProgrammeReportingDashboard />
       </ProgrammePermissionGate>

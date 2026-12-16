@@ -1,10 +1,6 @@
-import { ProgrammeBillingDashboard } from "@/components/consultant/billing/ProgrammeBillingDashboard";
+import { ProgrammePricesManagement } from "@/components/consultant/billing/ProgrammePricesManagement";
 import { ProgrammeBillingTabs } from "@/components/consultant/billing/ProgrammeBillingTabs";
-import {
-  ProgrammeAccessSummary,
-  ProgrammePermissionGate,
-} from "@/components/consultant/programmes/ProgrammePermissionGate";
-import { ProgrammePermissionNotice } from "@/components/consultant/programmes/ProgrammePermissionNotice";
+import { ProgrammePermissionGate } from "@/components/consultant/programmes/ProgrammePermissionGate";
 import { Container } from "@/components/ui/container";
 import { PageHeader } from "@/components/ui/page-header";
 
@@ -14,17 +10,15 @@ export default function ConsultantBillingPricesPage() {
       <PageHeader
         eyebrow="Billing setup"
         title="Programme prices"
-        description="Browse care programmes and review their current prices and version history."
+        description="Review and manage pricing for Naje Health care programmes."
         breadcrumbs={[
           { label: "Programme billing", href: "/consultant/billing" },
           { label: "Prices" },
         ]}
       />
       <ProgrammeBillingTabs active="prices" />
-      <ProgrammeAccessSummary />
-      <ProgrammePermissionNotice scope="billing" />
       <ProgrammePermissionGate permissions={["billing.manage"]}>
-        <ProgrammeBillingDashboard workflow="prices" />
+        <ProgrammePricesManagement />
       </ProgrammePermissionGate>
     </Container>
   );

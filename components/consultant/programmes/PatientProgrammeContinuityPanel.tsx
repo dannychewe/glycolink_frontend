@@ -1796,7 +1796,7 @@ export function PatientProgrammeContinuityPanel({
 
   return (
     <div className="min-w-0 space-y-4">
-      <header className="flex flex-wrap items-center justify-between gap-3 border-b border-border pb-4">
+      <header className="flex flex-wrap items-center justify-between gap-3 pb-2">
         <div className="min-w-0 space-y-1">
           <h2 className="break-words text-base font-semibold">
             {enrolment.programme.name}

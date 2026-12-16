@@ -5,22 +5,22 @@ import { cn } from "@/lib/utils/cn";
 
 type Tone = "neutral" | "primary" | "danger" | "warning" | "success";
 
-/** Flat, bordered surface — the building block for every dashboard section. */
+/** Flat white work surface for a focused group of related content. */
 export function Panel({ className, ...props }: React.HTMLAttributes<HTMLDivElement>) {
   return (
     <section
-      className={cn("overflow-hidden rounded-lg border border-border bg-surface", className)}
+      className={cn("min-w-0 overflow-hidden rounded-2xl bg-white", className)}
       {...props}
     />
   );
 }
 
-/** Header row with a hairline divider beneath it. */
+/** Header row for a panel; spacing separates it from content without a hard rule. */
 export function PanelHeader({ className, ...props }: React.HTMLAttributes<HTMLDivElement>) {
   return (
     <div
       className={cn(
-        "flex items-center justify-between gap-3 border-b border-border px-5 py-3.5",
+        "flex items-center justify-between gap-3 px-5 pt-5",
         className,
       )}
       {...props}
@@ -29,11 +29,11 @@ export function PanelHeader({ className, ...props }: React.HTMLAttributes<HTMLDi
 }
 
 const countToneClass: Record<Tone, string> = {
-  neutral: "border-border bg-background text-muted",
-  primary: "border-primary/30 bg-primary/10 text-primary",
-  danger: "border-danger/30 bg-danger/10 text-danger",
-  warning: "border-warning/30 bg-warning/15 text-warning",
-  success: "border-success/30 bg-success/10 text-success",
+  neutral: "bg-slate-100 text-muted",
+  primary: "bg-primary/10 text-primary",
+  danger: "bg-danger/10 text-danger",
+  warning: "bg-warning/15 text-warning",
+  success: "bg-success/10 text-success",
 };
 
 export function PanelTitle({
@@ -54,7 +54,7 @@ export function PanelTitle({
       {count != null && count > 0 ? (
         <span
           className={cn(
-            "rounded-full border px-2 py-0.5 text-xs font-semibold tabular-nums",
+            "rounded-full px-2 py-0.5 text-xs font-semibold tabular-nums",
             countToneClass[countTone],
           )}
         >
@@ -113,11 +113,11 @@ const valueToneClass: Record<Tone, string> = {
 };
 
 const tintSurfaceClass: Record<Tone, string> = {
-  neutral: "border-border bg-surface",
-  primary: "border-primary/30 bg-primary/5",
-  danger: "border-danger/30 bg-danger/5",
-  warning: "border-warning/30 bg-warning/5",
-  success: "border-success/30 bg-success/5",
+  neutral: "bg-white",
+  primary: "bg-primary/5",
+  danger: "bg-danger/5",
+  warning: "bg-warning/5",
+  success: "bg-success/5",
 };
 
 const tintLabelClass: Record<Tone, string> = {
@@ -129,7 +129,7 @@ const tintLabelClass: Record<Tone, string> = {
 };
 
 /**
- * Single KPI metric, bordered and flat. Pass `tint` to fill the tile's own
+ * Single KPI metric, flat and shadowless. Pass `tint` to fill the tile's own
  * background/border/label from `tone` — the bold, decisive treatment for a KPI
  * that needs attention (non-zero due/overdue counts), not a default look.
  */
@@ -153,8 +153,8 @@ export function StatTile({
   return (
     <div
       className={cn(
-        "rounded-lg border p-4",
-        tint ? tintSurfaceClass[tone] : "border-border bg-surface",
+        "rounded-2xl p-4",
+        tint ? tintSurfaceClass[tone] : "bg-white",
         className,
       )}
     >

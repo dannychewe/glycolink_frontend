@@ -1,23 +1,33 @@
 "use client";
 
-import { FormEvent, useState } from "react";
+import { FormEvent, useEffect, useState } from "react";
+import Link from "next/link";
 import { useMutation, useQuery } from "@apollo/client";
-import { Calendar, Clock, CheckCircle, AlertCircle, ChevronLeft, ChevronRight, Video } from "lucide-react";
+import { ArrowLeft, ArrowRight, Calendar, Clock, CheckCircle, AlertCircle, ChevronLeft, ChevronRight, Video } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { Container } from "@/components/ui/container";
 import { DetailModal } from "@/components/ui/detail-modal";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { PageHeader } from "@/components/ui/page-header";
+import { Panel, PanelBody } from "@/components/ui/panel";
+import { DataTable, type DataTableColumn } from "@/components/ui/data-table";
+import { EmptyState } from "@/components/ui/empty-state";
+import { InlineNotice } from "@/components/ui/inline-notice";
+import { PageToolbar } from "@/components/ui/page-toolbar";
+import { PaginationControls } from "@/components/ui/pagination-controls";
+import { SurfaceSection } from "@/components/ui/surface-section";
 import { Textarea } from "@/components/ui/textarea";
 import {
   CANCEL_APPOINTMENT_MUTATION,
+  CONSULTANT_APPOINTMENT_DETAIL_QUERY,
   CONSULTANT_APPOINTMENTS_PAGE_QUERY,
   RESCHEDULE_APPOINTMENT_MUTATION,
 } from "@/lib/bookings/graphql";
 import { getGraphQLErrorMessage } from "@/features/auth/auth-context";
 import { cn } from "@/lib/utils/cn";
 import { canJoinVideoConsultation } from "@/lib/video-consultation-graphql";
-import { RECORD_APPOINTMENT_CASH_PAYMENT_MUTATION } from "@/lib/payments/graphql";
 
 // ─── Types ───────────────────────────────────────────────
 
@@ -37,6 +47,11 @@ type Appointment = {
   cancelledAt: string | null;
   completedAt: string | null;
   rescheduledFromAppointmentId: string | null;
+  followUpStatus?: string | null;
+  followUpRequestedAt?: string | null;
+  followUpDecidedAt?: string | null;
+  followUpMessage?: string | null;
+  followUpResponseMessage?: string | null;
 };
 
 type AlertState = { type: "success" | "error"; message: string } | null;
@@ -70,15 +85,6 @@ function getStatusVariant(status: string) {
   if (n === "AWAITING_PAYMENT" || n === "PENDING" || n === "REQUESTED") return "warning" as const;
   if (n === "CANCELLED" || n === "NO_SHOW" || n === "RESCHEDULED") return "danger" as const;
   return "secondary" as const;
-}
-
-function statusBorderClass(status: string) {
-  const n = normalizeStatus(status);
-  if (n === "IN_PROGRESS" || n === "CHECKED_IN") return "border-l-primary/60";
-  if (n === "CONFIRMED") return "border-l-success/60";
-  if (n === "AWAITING_PAYMENT" || n === "PENDING" || n === "REQUESTED") return "border-l-warning/60";
-  if (n === "CANCELLED" || n === "NO_SHOW" || n === "RESCHEDULED") return "border-l-danger/40";
-  return "border-l-border";
 }
 
 function canCancel(status: string) {
@@ -291,162 +297,21 @@ function CancelPanel({
 
 // ─── Appointment Card ─────────────────────────────────────
 
-type PanelOpen = "reschedule" | "cancel" | "cash" | null;
+type PanelOpen = "reschedule" | "cancel" | null;
 
-function CashPaymentPanel({
-  appointment,
-  onDone,
-  onChanged,
-}: {
-  appointment: Appointment;
-  onDone: () => void;
-  onChanged: () => void;
-}) {
-  const [alert, setAlert] = useState<AlertState>(null);
-  const [reference, setReference] = useState("");
-  const [note, setNote] = useState("");
-  const [recordCash, { loading }] = useMutation(RECORD_APPOINTMENT_CASH_PAYMENT_MUTATION);
-
-  async function handleSubmit(e: FormEvent) {
-    e.preventDefault();
-    setAlert(null);
-    try {
-      await recordCash({
-        variables: {
-          appointmentId: appointment.id,
-          reference: reference || undefined,
-          note: note || undefined,
-        },
-      });
-      setAlert({ type: "success", message: "Cash payment recorded and appointment confirmed." });
-      onChanged();
-      setTimeout(onDone, 1200);
-    } catch (error) {
-      setAlert({ type: "error", message: getGraphQLErrorMessage(error, "Failed to record cash payment.") });
-    }
-  }
-
-  return (
-    <form onSubmit={(e) => void handleSubmit(e)} className="space-y-4">
-      <InlineAlert alert={alert} onDismiss={() => setAlert(null)} />
-      <div className="grid gap-3 sm:grid-cols-2">
-        <div className="space-y-1.5">
-          <Label htmlFor={`cash-reference-${appointment.id}`}>Receipt or reference (optional)</Label>
-          <Input
-            id={`cash-reference-${appointment.id}`}
-            maxLength={120}
-            value={reference}
-            onChange={(e) => setReference(e.target.value)}
-            placeholder="Receipt number"
-          />
-        </div>
-        <div className="space-y-1.5">
-          <Label htmlFor={`cash-note-${appointment.id}`}>Note (optional)</Label>
-          <Input
-            id={`cash-note-${appointment.id}`}
-            maxLength={500}
-            value={note}
-            onChange={(e) => setNote(e.target.value)}
-            placeholder="Add a short note"
-          />
-        </div>
-      </div>
-      <div className="flex gap-2">
-        <Button type="submit" size="sm" disabled={loading}>
-          {loading ? "Recording..." : "Record cash"}
-        </Button>
-        <Button type="button" variant="ghost" size="sm" onClick={onDone}>Cancel</Button>
-      </div>
-    </form>
-  );
-}
-
-function AppointmentCard({
-  appointment,
-  onChanged,
-}: {
-  appointment: Appointment;
-  onChanged: () => void;
-}) {
+function AppointmentActions({ appointment, onChanged }: { appointment: Appointment; onChanged: () => void }) {
   const [panel, setPanel] = useState<PanelOpen>(null);
   const reschedulable = canReschedule(appointment.status);
   const cancellable = canCancel(appointment.status);
-  const awaitingPayment = normalizeStatus(appointment.status) === "AWAITING_PAYMENT";
-  const isCancelled = ["CANCELLED", "NO_SHOW", "RESCHEDULED"].includes(normalizeStatus(appointment.status));
   const canJoinVideo = canJoinVideoConsultation(appointment.consultationType, appointment.status);
 
   return (
-    <div className={cn(
-      "rounded-lg border-l-4 bg-surface",
-      statusBorderClass(appointment.status),
-    )}>
-      <div className="px-5 py-4">
-        <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
-          <div className="space-y-1">
-            <p className="text-base font-semibold text-text">
-              {appointment.patientName ?? "Patient"}
-            </p>
-            <div className="flex flex-wrap items-center gap-3 text-sm text-muted">
-              <span className="flex items-center gap-1">
-                <Clock className="size-3.5" />
-                {formatDateTime(appointment.startsAt)}
-                {appointment.endsAt ? ` – ${new Date(appointment.endsAt).toLocaleString("en-ZM", { timeZone: "Africa/Lusaka", hour: "numeric", minute: "2-digit" })}` : ""}
-              </span>
-              {appointment.consultationType ? (
-                <span className="flex items-center gap-1">
-                  <Calendar className="size-3.5" />
-                  <span className="capitalize">{appointment.consultationType.replace(/_/g, " ")}</span>
-                </span>
-              ) : null}
-            </div>
-            {isCancelled && appointment.cancelReason ? (
-              <p className="text-xs text-muted">Reason: {appointment.cancelReason}</p>
-            ) : null}
-          </div>
-
-          <div className="shrink-0">
-            <Badge variant={getStatusVariant(appointment.status)}>
-              {formatStatus(appointment.status)}
-            </Badge>
-          </div>
-        </div>
-
-        {/* Actions row */}
-        <div className="mt-4 flex flex-wrap gap-2">
-          {canJoinVideo ? (
-            <Button href={`/consultant/appointments/${appointment.id}/video`} size="sm">
-              <Video className="size-4" />
-              Join video consultation
-            </Button>
-          ) : null}
-
-          {awaitingPayment ? (
-            <Button type="button" variant="secondary" size="sm" onClick={() => setPanel("cash")}>Record cash</Button>
-          ) : null}
-          {reschedulable ? (
-            <Button type="button" variant="secondary" size="sm" onClick={() => setPanel("reschedule")}>Reschedule</Button>
-          ) : null}
-          {cancellable ? (
-            <Button type="button" variant="ghost" size="sm" onClick={() => setPanel("cancel")}>Cancel appointment</Button>
-          ) : null}
-        </div>
-
-        {panel === "reschedule" ? (
-          <DetailModal title="Reschedule appointment" subtitle={appointment.patientName ?? "Patient"} onClose={() => setPanel(null)} className="sm:max-w-xl">
-            <ReschedulePanel appointment={appointment} onDone={() => setPanel(null)} onChanged={onChanged} />
-          </DetailModal>
-        ) : null}
-        {panel === "cancel" ? (
-          <DetailModal title="Cancel appointment" subtitle={appointment.patientName ?? "Patient"} onClose={() => setPanel(null)} className="sm:max-w-xl">
-            <CancelPanel appointment={appointment} onDone={() => setPanel(null)} onChanged={onChanged} />
-          </DetailModal>
-        ) : null}
-        {panel === "cash" ? (
-          <DetailModal title="Record cash payment" subtitle={appointment.patientName ?? "Patient"} onClose={() => setPanel(null)} className="sm:max-w-xl">
-            <CashPaymentPanel appointment={appointment} onDone={() => setPanel(null)} onChanged={onChanged} />
-          </DetailModal>
-        ) : null}
-      </div>
+    <div className="flex flex-wrap gap-2">
+      {canJoinVideo ? <Button href={`/consultant/appointments/${appointment.id}/video`} size="sm"><Video className="size-4" />Join video consultation</Button> : null}
+      {reschedulable ? <Button type="button" variant="secondary" size="sm" onClick={() => setPanel("reschedule")}>Reschedule</Button> : null}
+      {cancellable ? <Button type="button" variant="ghost" size="sm" onClick={() => setPanel("cancel")}>Cancel appointment</Button> : null}
+      {panel === "reschedule" ? <DetailModal title="Reschedule appointment" subtitle={appointment.patientName ?? "Patient"} onClose={() => setPanel(null)} className="sm:max-w-xl"><ReschedulePanel appointment={appointment} onDone={() => setPanel(null)} onChanged={onChanged} /></DetailModal> : null}
+      {panel === "cancel" ? <DetailModal title="Cancel appointment" subtitle={appointment.patientName ?? "Patient"} onClose={() => setPanel(null)} className="sm:max-w-xl"><CancelPanel appointment={appointment} onDone={() => setPanel(null)} onChanged={onChanged} /></DetailModal> : null}
     </div>
   );
 }
@@ -463,6 +328,12 @@ const TABS: Array<{ key: Tab; label: string; description: string }> = [
 export function GraphqlConsultantAppointmentsWorklist() {
   const [activeTab, setActiveTab] = useState<Tab>("TODAY");
   const [page, setPage] = useState(1);
+  const [search, setSearch] = useState("");
+  const [debouncedSearch, setDebouncedSearch] = useState("");
+  useEffect(() => {
+    const timer = window.setTimeout(() => setDebouncedSearch(search.trim()), 250);
+    return () => window.clearTimeout(timer);
+  }, [search]);
   const { data, loading, error, refetch } = useQuery<{
     consultantAppointmentsPage: {
       items: Appointment[];
@@ -470,8 +341,8 @@ export function GraphqlConsultantAppointmentsWorklist() {
       page: number;
       limit: number;
     };
-  }>(CONSULTANT_APPOINTMENTS_PAGE_QUERY, {
-    variables: { view: activeTab, page, limit: PAGE_SIZE },
+  }, { view: Tab; search?: string; page: number; limit: number }>(CONSULTANT_APPOINTMENTS_PAGE_QUERY, {
+    variables: { view: activeTab, search: debouncedSearch || undefined, page, limit: PAGE_SIZE },
     fetchPolicy: "cache-and-network",
     notifyOnNetworkStatusChange: true,
   });
@@ -479,6 +350,13 @@ export function GraphqlConsultantAppointmentsWorklist() {
   const appointments = worklist?.items ?? [];
   const total = worklist?.total ?? 0;
   const totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE));
+  const columns: DataTableColumn<Appointment>[] = [
+    { key: "date", header: "Date & time", className: "whitespace-nowrap text-sm tabular-nums text-muted", render: (item) => <span className="inline-flex items-center gap-2"><Clock className="size-4 text-primary" aria-hidden="true" />{formatDateTime(item.startsAt)}</span> },
+    { key: "patient", header: "Patient", render: (item) => <span className="font-semibold text-ink">{item.patientName ?? "Patient"}</span> },
+    { key: "type", header: "Consultation", className: "capitalize text-sm text-muted", render: (item) => item.consultationType?.replace(/_/g, " ") ?? "Not specified" },
+    { key: "status", header: "Status", render: (item) => <Badge variant={getStatusVariant(item.status)}>{formatStatus(item.status)}</Badge> },
+    { key: "action", header: "", className: "w-36 text-right", headerClassName: "w-36", render: (item) => <Button href={`/consultant/appointments/${item.id}`} variant="secondary" size="sm">View details<ArrowRight className="size-3.5" aria-hidden="true" /></Button> },
+  ];
 
   function changeTab(view: Tab) {
     setActiveTab(view);
@@ -487,87 +365,129 @@ export function GraphqlConsultantAppointmentsWorklist() {
 
   function refreshAppointments() {
     setPage(1);
-    void refetch({ view: activeTab, page: 1, limit: PAGE_SIZE }).catch(() => undefined);
+    void refetch({ view: activeTab, search: debouncedSearch || undefined, page: 1, limit: PAGE_SIZE }).catch(() => undefined);
   }
 
   return (
-    <section className="space-y-5" aria-label="Consultant appointments">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex flex-wrap gap-2" role="group" aria-label="Appointment view">
+    <SurfaceSection className="space-y-5" aria-label="Consultant appointments">
+      <PageToolbar
+        search={<Input aria-label="Search appointments by patient name or email" value={search} onChange={(event) => { setSearch(event.target.value); setPage(1); }} placeholder="Search patients by name or email" className="bg-white" />}
+        filters={<div className="flex flex-wrap gap-1 rounded-xl bg-slate-100 p-1" role="group" aria-label="Appointment view">
           {TABS.map((tab) => (
             <button
               key={tab.key}
               type="button"
               onClick={() => changeTab(tab.key)}
               className={cn(
-                "rounded-xl border px-4 py-2 text-sm font-medium transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/30",
+                "rounded-lg px-4 py-2 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/30",
                 activeTab === tab.key
-                  ? "border-primary bg-primary text-white"
-                  : "border-border bg-surface text-text hover:bg-background",
+                  ? "bg-white font-semibold text-primary"
+                  : "text-slate-600 hover:bg-white/70 hover:text-slate-900",
               )}
               aria-pressed={activeTab === tab.key}
             >
               {tab.label}
             </button>
           ))}
-        </div>
-        {worklist ? <p className="text-sm text-muted">{total} {total === 1 ? "appointment" : "appointments"}</p> : null}
-      </div>
+        </div>}
+        actions={worklist ? <span className="text-sm text-muted">{total} {total === 1 ? "appointment" : "appointments"}</span> : null}
+      />
 
       {error && !worklist ? (
-        <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-danger/20 bg-danger/5 px-4 py-3 text-sm">
-          <p role="alert" className="text-danger">{getGraphQLErrorMessage(error, "We couldn’t load appointments.")}</p>
-          <Button type="button" size="sm" variant="secondary" disabled={loading} onClick={() => void refetch()}>Try again</Button>
-        </div>
+        <InlineNotice tone="error" action={<Button type="button" size="sm" variant="secondary" disabled={loading} onClick={() => void refetch()}>Try again</Button>}>{getGraphQLErrorMessage(error, "We couldn’t load appointments.")}</InlineNotice>
       ) : null}
 
       {error && worklist ? (
-        <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-warning/30 bg-warning/5 px-4 py-3 text-sm text-warning">
-          <p role="alert">Showing saved appointments. We couldn’t refresh this view.</p>
-          <Button type="button" size="sm" variant="secondary" disabled={loading} onClick={() => void refetch()}>Retry</Button>
-        </div>
+        <InlineNotice tone="warning" action={<Button type="button" size="sm" variant="secondary" disabled={loading} onClick={() => void refetch()}>Retry</Button>}>Showing saved appointments. We couldn’t refresh this view.</InlineNotice>
       ) : null}
 
       {loading && !worklist ? (
         <div className="space-y-3">
           {Array.from({ length: 3 }).map((_, i) => (
-            <div key={i} className="h-28 animate-pulse rounded-lg bg-border/40" />
+            <div key={i} className="h-14 animate-pulse rounded-xl bg-slate-100" />
           ))}
         </div>
       ) : null}
 
       {!loading && !error && worklist && appointments.length === 0 ? (
-        <div className="border-y border-border py-12 text-center">
-          <Calendar className="mx-auto size-8 text-muted/50" />
-          <p className="mt-3 text-sm font-medium text-text">No {TABS.find((tab) => tab.key === activeTab)?.label.toLowerCase()} appointments</p>
-          <p className="mt-1 text-sm text-muted">{TABS.find((tab) => tab.key === activeTab)?.description}</p>
-        </div>
+        <EmptyState icon={Calendar} title={debouncedSearch ? "No appointments match this search" : `No ${TABS.find((tab) => tab.key === activeTab)?.label.toLowerCase()} appointments`} description={debouncedSearch ? "Try another patient name or email." : TABS.find((tab) => tab.key === activeTab)?.description} />
       ) : null}
 
       {appointments.length > 0 ? (
-        <ul aria-label={`${TABS.find((tab) => tab.key === activeTab)?.label} appointments`} className="divide-y divide-border border-y border-border">
-          {appointments.map((appointment) => (
-            <li key={appointment.id} className="py-3 first:pt-0 last:pb-0">
-              <AppointmentCard appointment={appointment} onChanged={refreshAppointments} />
-            </li>
-          ))}
-        </ul>
+        <DataTable label={`${TABS.find((tab) => tab.key === activeTab)?.label} appointments`} rows={appointments} columns={columns} getRowKey={(item) => item.id} tableClassName="min-w-[56rem] text-sm" />
       ) : null}
 
       {worklist && totalPages > 1 ? (
-        <footer className="flex flex-wrap items-center justify-between gap-3 border-t border-border pt-3">
+        <footer className="flex flex-wrap items-center justify-between gap-3 border-t border-border/70 pt-3">
           <p className="text-xs text-muted">{(page - 1) * PAGE_SIZE + 1}–{Math.min(page * PAGE_SIZE, total)} of {total} appointments</p>
-          <div className="flex items-center gap-3">
-            <Button type="button" size="sm" variant="ghost" disabled={page <= 1 || loading} onClick={() => setPage((current) => current - 1)}>
-              <ChevronLeft className="size-4" /> Previous
-            </Button>
-            <span className="text-xs tabular-nums text-muted">Page {page} of {totalPages}</span>
-            <Button type="button" size="sm" variant="ghost" disabled={page >= totalPages || loading} onClick={() => setPage((current) => current + 1)}>
-              Next <ChevronRight className="size-4" />
-            </Button>
-          </div>
+          <PaginationControls page={page} pageCount={totalPages} onPageChange={setPage} />
         </footer>
       ) : null}
-    </section>
+    </SurfaceSection>
+  );
+}
+
+type AppointmentDetailData = { appointment: Appointment | null };
+
+export function ConsultantAppointmentDetail({ appointmentId }: { appointmentId: string }) {
+  const detailQuery = useQuery<AppointmentDetailData, { id: string }>(CONSULTANT_APPOINTMENT_DETAIL_QUERY, {
+    variables: { id: appointmentId },
+    fetchPolicy: "cache-and-network",
+  });
+  const appointment = detailQuery.data?.appointment;
+
+  if (detailQuery.loading && !appointment) {
+    return <div className="h-72 animate-pulse rounded-lg bg-border/40" />;
+  }
+
+  if (detailQuery.error || !appointment) {
+    return (
+      <Container className="space-y-6 py-2">
+        <PageHeader title="Appointment" breadcrumbs={[{ label: "Appointments", href: "/consultant/appointments" }, { label: "Details" }]} />
+        <Panel><PanelBody className="flex flex-wrap items-center justify-between gap-3">
+          <p role="alert" className="text-sm text-danger">{getGraphQLErrorMessage(detailQuery.error, "This appointment could not be loaded.")}</p>
+          <Button type="button" size="sm" variant="secondary" disabled={detailQuery.loading} onClick={() => void detailQuery.refetch()}>Retry</Button>
+        </PanelBody></Panel>
+      </Container>
+    );
+  }
+
+  const isClosed = ["CANCELLED", "COMPLETED", "NO_SHOW", "RESCHEDULED"].includes(normalizeStatus(appointment.status));
+  const onChanged = () => void detailQuery.refetch().catch(() => undefined);
+
+  return (
+    <Container className="space-y-6 py-2">
+      <PageHeader
+        title={appointment.patientName || "Appointment"}
+        description={`${appointment.consultationType?.replace(/_/g, " ") ?? "Consultation"} · ${formatDateTime(appointment.startsAt)}`}
+        breadcrumbs={[{ label: "Appointments", href: "/consultant/appointments" }, { label: "Details" }]}
+        actions={<Button href={`/consultant/patients/${appointment.patientId}`} variant="secondary" size="sm">Patient workspace</Button>}
+      />
+
+      <Panel>
+        <PanelBody className="space-y-5">
+          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border pb-4">
+            <div><p className="text-sm font-medium text-text">Appointment status</p><p className="mt-1 text-sm text-muted">{formatDateTime(appointment.startsAt)}{appointment.endsAt ? ` – ${new Date(appointment.endsAt).toLocaleString("en-ZM", { timeZone: "Africa/Lusaka", hour: "numeric", minute: "2-digit" })}` : ""}</p></div>
+            <Badge variant={getStatusVariant(appointment.status)}>{formatStatus(appointment.status)}</Badge>
+          </div>
+
+          <dl className="grid gap-x-8 gap-y-4 sm:grid-cols-2 lg:grid-cols-3">
+            <div><dt className="text-xs text-muted">Patient</dt><dd className="mt-1 text-sm font-medium text-text">{appointment.patientName || "Patient"}</dd></div>
+            <div><dt className="text-xs text-muted">Consultant</dt><dd className="mt-1 text-sm font-medium text-text">{appointment.providerName || "Assigned consultant"}</dd></div>
+            <div><dt className="text-xs text-muted">Consultation type</dt><dd className="mt-1 text-sm font-medium capitalize text-text">{appointment.consultationType?.replace(/_/g, " ") || "Not specified"}</dd></div>
+            <div><dt className="text-xs text-muted">Booking source</dt><dd className="mt-1 text-sm font-medium capitalize text-text">{appointment.source?.toLowerCase().replace(/_/g, " ") || "Not specified"}</dd></div>
+            {appointment.completedAt ? <div><dt className="text-xs text-muted">Completed</dt><dd className="mt-1 text-sm font-medium text-text">{formatDateTime(appointment.completedAt)}</dd></div> : null}
+            {appointment.cancelledAt ? <div><dt className="text-xs text-muted">Cancelled</dt><dd className="mt-1 text-sm font-medium text-text">{formatDateTime(appointment.cancelledAt)}</dd></div> : null}
+            {appointment.cancelReason ? <div className="sm:col-span-2"><dt className="text-xs text-muted">Cancellation or reschedule note</dt><dd className="mt-1 text-sm text-text">{appointment.cancelReason}</dd></div> : null}
+            {appointment.rescheduledFromAppointmentId ? <div><dt className="text-xs text-muted">Rescheduled from</dt><dd className="mt-1"><Link className="text-sm font-medium text-primary hover:underline" href={`/consultant/appointments/${appointment.rescheduledFromAppointmentId}`}>View previous appointment</Link></dd></div> : null}
+            {appointment.followUpStatus ? <div><dt className="text-xs text-muted">Follow-up request</dt><dd className="mt-1 text-sm font-medium capitalize text-text">{appointment.followUpStatus.toLowerCase()}</dd></div> : null}
+            {appointment.followUpMessage ? <div className="sm:col-span-2"><dt className="text-xs text-muted">Patient’s follow-up message</dt><dd className="mt-1 text-sm text-text">{appointment.followUpMessage}</dd></div> : null}
+            {appointment.followUpResponseMessage ? <div className="sm:col-span-2"><dt className="text-xs text-muted">Follow-up response</dt><dd className="mt-1 text-sm text-text">{appointment.followUpResponseMessage}</dd></div> : null}
+          </dl>
+
+          {!isClosed ? <div className="border-t border-border pt-4"><p className="mb-3 text-sm font-semibold text-text">Appointment actions</p><AppointmentActions appointment={appointment} onChanged={onChanged} /></div> : null}
+        </PanelBody>
+      </Panel>
+    </Container>
   );
 }

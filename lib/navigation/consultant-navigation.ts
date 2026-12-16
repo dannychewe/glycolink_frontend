@@ -11,6 +11,7 @@ export type ConsultantNavigationItem = {
     | "monitoring"
     | "organization"
     | "programmes"
+    | "programmes"
     | "billing"
     | "pcq"
     | "clinical-rules"
@@ -35,7 +36,7 @@ export const consultantMainNavigation: ConsultantNavigationItem[] = [
   {
     label: "Care Programmes",
     href: "/consultant/programmes",
-    icon: "pcq",
+    icon: "programmes",
   },
   {
     label: "Naje Consultants",

@@ -15,6 +15,8 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { getGraphQLErrorMessage } from "@/features/auth/auth-context";
 import { cn } from "@/lib/utils/cn";
+import { DetailModal } from "@/components/ui/detail-modal";
+import { Label } from "@/components/ui/label";
 
 // ─── Types ───────────────────────────────────────────────
 
@@ -190,24 +192,27 @@ function RecordLabResultForm({ testId, encounterId }: { testId: string; encounte
   }
 
   return open ? (
-    <form onSubmit={(event) => void submit(event)} className="mt-3 space-y-3 border-t border-border pt-3">
-      <p className="text-xs font-semibold text-text">Record incoming result</p>
-      {errorMessage ? <p role="alert" className="text-xs text-danger">{errorMessage}</p> : null}
-      <div className="grid gap-2 sm:grid-cols-2">
-        <Input name="valueNumeric" type="number" step="any" placeholder="Numeric result" />
-        <Input name="valueText" placeholder="Text result (if not numeric)" />
-        <Input name="unit" placeholder="Unit (e.g. mmol/L)" />
-        <Input name="referenceRange" placeholder="Reference range" />
-        <select name="flag" defaultValue="" className="h-10 rounded-xl border border-border bg-background px-3 text-sm text-text">
+    <DetailModal title="Record lab result" subtitle="Enter the incoming result and attach a report if available." onClose={() => { if (!loading) setOpen(false); }} className="sm:max-w-2xl">
+    <form onSubmit={(event) => void submit(event)} className="space-y-4">
+      {errorMessage ? <p role="alert" className="text-sm text-danger">{errorMessage}</p> : null}
+      <div className="grid gap-4 sm:grid-cols-2">
+        <div className="space-y-2"><Label htmlFor={`lab-result-number-${testId}`}>Numeric result</Label><Input id={`lab-result-number-${testId}`} name="valueNumeric" type="number" step="any" /></div>
+        <div className="space-y-2"><Label htmlFor={`lab-result-text-${testId}`}>Text result</Label><Input id={`lab-result-text-${testId}`} name="valueText" /></div>
+        <div className="space-y-2"><Label htmlFor={`lab-result-unit-${testId}`}>Unit</Label><Input id={`lab-result-unit-${testId}`} name="unit" placeholder="e.g. mmol/L" /></div>
+        <div className="space-y-2"><Label htmlFor={`lab-result-range-${testId}`}>Reference range</Label><Input id={`lab-result-range-${testId}`} name="referenceRange" /></div>
+        <div className="space-y-2">
+          <Label htmlFor={`lab-result-flag-${testId}`}>Result flag</Label>
+        <select id={`lab-result-flag-${testId}`} name="flag" defaultValue="" className="h-11 w-full rounded-xl border border-border bg-white px-3 text-sm text-text">
           <option value="">No flag</option><option value="NORMAL">Normal</option><option value="LOW">Low</option><option value="HIGH">High</option><option value="ABNORMAL">Abnormal</option><option value="CRITICAL">Critical</option>
         </select>
-        <Input name="file" type="file" accept=".pdf,.jpg,.jpeg,.png" aria-label="Attach lab report" />
+        </div>
+        <div className="space-y-2"><Label htmlFor={`lab-result-file-${testId}`}>Attach report</Label><Input id={`lab-result-file-${testId}`} name="file" type="file" accept=".pdf,.jpg,.jpeg,.png" /></div>
       </div>
-      <div className="flex gap-2">
-        <Button type="submit" size="sm" disabled={loading}>{loading ? "Saving..." : "Save result"}</Button>
+      <div className="flex justify-end gap-2 pt-2">
         <Button type="button" size="sm" variant="secondary" disabled={loading} onClick={() => setOpen(false)}>Cancel</Button>
+        <Button type="submit" size="sm" disabled={loading}>{loading ? "Saving..." : "Save result"}</Button>
       </div>
-    </form>
+    </form></DetailModal>
   ) : <button type="button" onClick={() => setOpen(true)} className="mt-3 text-xs font-medium text-primary hover:underline">Record result / attach report</button>;
 }
 
@@ -263,15 +268,16 @@ function CreateLabOrderForm({
   }
 
   return (
-    <form onSubmit={(e) => void handleSubmit(e)} className="space-y-4 rounded-lg border border-border bg-surface p-5">
-      <p className="text-sm font-semibold text-text">New Lab Order</p>
+    <form onSubmit={(e) => void handleSubmit(e)} className="space-y-4">
       <InlineAlert alert={alert} onDismiss={() => setAlert(null)} />
 
       <div className="space-y-2">
         {tests.map((test, idx) => (
-          <div key={idx} className="flex items-center gap-2">
-            <div className="flex-1">
+          <div key={idx} className="grid items-end gap-3 sm:grid-cols-[minmax(0,1fr)_12rem_auto]">
+            <div className="space-y-1.5">
+              <Label htmlFor={`lab-order-test-${idx}`}>Test name <span className="text-danger">*</span></Label>
               <Input
+                id={`lab-order-test-${idx}`}
                 list={`lab-suggestions-${idx}`}
                 placeholder="Test name (e.g. HbA1c)"
                 value={test.testName}
@@ -281,7 +287,10 @@ function CreateLabOrderForm({
                 {LAB_TEST_SUGGESTIONS.map((s) => <option key={s} value={s} />)}
               </datalist>
             </div>
+            <div className="space-y-1.5">
+            <Label htmlFor={`lab-order-priority-${idx}`}>Priority</Label>
             <select
+              id={`lab-order-priority-${idx}`}
               value={test.priority}
               onChange={(e) => updateTest(idx, "priority", e.target.value)}
               className="h-11 rounded-xl border border-border bg-background px-3 text-sm text-text outline-none transition focus:border-primary focus:ring-2 focus:ring-primary/20"
@@ -290,11 +299,12 @@ function CreateLabOrderForm({
                 <option key={o.value} value={o.value}>{o.label}</option>
               ))}
             </select>
+            </div>
             {tests.length > 1 ? (
               <button
                 type="button"
                 onClick={() => removeTest(idx)}
-                className="rounded-lg p-2 text-muted hover:text-danger transition"
+                className="mb-1 rounded-lg p-2 text-muted transition hover:bg-danger/10 hover:text-danger"
                 aria-label="Remove test"
               >
                 <Trash2 className="size-4" />
@@ -315,9 +325,9 @@ function CreateLabOrderForm({
         </button>
       </div>
 
-      <Button type="submit" variant="primary" size="sm" disabled={loading}>
+      <div className="flex justify-end"><Button type="submit" variant="primary" size="sm" disabled={loading}>
         {loading ? "Creating..." : "Create Lab Order"}
-      </Button>
+      </Button></div>
     </form>
   );
 }
@@ -359,6 +369,7 @@ export function EncounterLabOrders({
 
   return (
     <div className="space-y-5">
+      {isFinalized ? <div className="flex justify-end"><Button variant="primary" size="sm" onClick={() => setShowForm(true)}><Plus className="size-4" />Order labs</Button></div> : null}
       {/* Existing orders */}
       {orders.length > 0 ? (
         <div className="space-y-2">
@@ -373,24 +384,12 @@ export function EncounterLabOrders({
         </div>
       )}
 
-      {/* Create form or prompt */}
-      {isFinalized ? (
-        showForm ? (
-          <CreateLabOrderForm
-            encounterId={encounterId}
-            onCreated={() => { setShowForm(false); void refetch(); }}
-          />
-        ) : (
-          <Button variant="secondary" size="sm" onClick={() => setShowForm(true)}>
-            <Plus className="size-4" />
-            Order Labs
-          </Button>
-        )
-      ) : (
+      {isFinalized && showForm ? <DetailModal title="Order labs" subtitle="Add tests to this finalized encounter." onClose={() => setShowForm(false)} className="sm:max-w-2xl"><CreateLabOrderForm encounterId={encounterId} onCreated={() => { setShowForm(false); void refetch(); }} /></DetailModal> : null}
+      {!isFinalized ? (
         <p className="text-xs text-muted">
           Lab orders can only be created after the encounter is finalized.
         </p>
-      )}
+      ) : null}
     </div>
   );
 }

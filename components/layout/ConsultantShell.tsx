@@ -19,7 +19,7 @@ export function ConsultantShell({ children }: ConsultantShellProps) {
   }, [pathname]);
 
   return (
-    <div className="min-h-screen bg-background text-text">
+    <div className="min-h-screen bg-workspace text-text">
       <div className="hidden md:fixed md:inset-y-0 md:left-0 md:z-30 md:block md:w-60">
         <ConsultantSidebar />
       </div>

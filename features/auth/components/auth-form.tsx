@@ -12,6 +12,7 @@ import { Label } from "@/components/ui/label";
 import { useAuth, getGraphQLErrorCode, getGraphQLErrorMessage } from "@/features/auth/auth-context";
 import { loginSchema, type LoginFormValues } from "@/features/auth/schemas";
 import { safeCareDestination, pendingCareDestination, clearCareDestination, rememberCareDestination } from "@/lib/auth/care-destination";
+import { InlineNotice } from "@/components/ui/inline-notice";
 
 const defaultValues: LoginFormValues = {
   email: "",
@@ -21,7 +22,7 @@ const defaultValues: LoginFormValues = {
 export function AuthForm() {
   const router = useRouter();
   const searchParams = useSearchParams();
-  const { login } = useAuth();
+  const { login, user } = useAuth();
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [showPassword, setShowPassword] = useState(false);
 
@@ -82,6 +83,7 @@ export function AuthForm() {
 
   return (
     <form className="space-y-5" onSubmit={onSubmit}>
+      {user ? <InlineNotice tone="info">Currently signed in as {user.email}. Signing in below will switch this window to another account.</InlineNotice> : null}
       {submitError ? (
         <div className="rounded-xl border border-danger/30 bg-danger/5 px-4 py-3 text-sm text-danger">
           {submitError}

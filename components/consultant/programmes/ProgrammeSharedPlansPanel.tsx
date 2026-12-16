@@ -578,7 +578,7 @@ export function ProgrammeSharedPlansPanel({
         ) : null}
         {creating || editingPlan ? (
           <section className="fixed inset-0 z-50 flex flex-col overflow-hidden bg-white" aria-labelledby="programme-plan-editor-title">
-            <header className="sticky top-0 z-10 flex flex-wrap items-center justify-between gap-3 border-b border-border bg-surface px-4 py-3 sm:px-8">
+            <header className="sticky top-0 z-10 flex flex-wrap items-center justify-between gap-3 bg-white px-4 py-3 sm:px-8">
               <div className="flex min-w-0 items-center gap-3"><Button type="button" size="sm" variant="secondary" disabled={saving} onClick={() => closeEditor()}>Back</Button><div className="min-w-0"><h2 id="programme-plan-editor-title" className="truncate text-base font-semibold">{activePlan ? "Edit plan" : "Create plan"}</h2><p className="truncate text-xs text-muted">{planTitleForType(normalizedPlanType)}</p></div></div>
               <div className="flex items-center gap-3">
                 {saving && saveStage ? <span role="status" className="hidden text-xs text-muted sm:inline">{saveStage}</span> : null}
@@ -615,7 +615,7 @@ export function ProgrammeSharedPlansPanel({
                 </div>
               )}
               <div
-                className="flex gap-2 border-b border-border pb-3"
+                className="flex gap-1 rounded-xl bg-slate-100 p-1"
                 role="group"
                 aria-label="Plan editor section"
               >

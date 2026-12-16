@@ -40,6 +40,32 @@ export const ACTIVE_MEDICATIONS_QUERY = gql`
   }
 `;
 
+export const PROVIDER_ACTIVE_MEDICATIONS_PAGE_QUERY = gql`
+  query ConsultantActiveMedicationsPage($page: Int, $limit: Int, $search: String) {
+    providerActiveMedicationsPage(page: $page, limit: $limit, search: $search) {
+      items {
+        id
+        prescriptionId
+        encounterId
+        providerId
+        patientId
+        patientName
+        drugName
+        dosage
+        frequency
+        duration
+        route
+        instructions
+        status
+        issuedAt
+      }
+      total
+      page
+      limit
+    }
+  }
+`;
+
 export const CREATE_PRESCRIPTION_MUTATION = gql`
   mutation ConsultantCreatePrescription(
     $encounterId: UUID!

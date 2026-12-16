@@ -35,9 +35,7 @@ export function Breadcrumbs({ items, className }: { items: Crumb[]; className?: 
 }
 
 /**
- * Standard page header used across every dashboard view: an optional eyebrow
- * (section/context label), the page title, a short description, and an optional
- * actions slot on the right. Flat and bordered — no gradients or blur.
+ * Single page-level heading with optional context, supporting text, and actions.
  */
 export function PageHeader({
   eyebrow,
@@ -55,7 +53,7 @@ export function PageHeader({
   className?: string;
 }) {
   return (
-    <header className={cn("border-b border-border pb-5", className)}>
+    <header className={cn("pb-1", className)}>
       {breadcrumbs && breadcrumbs.length > 0 ? <Breadcrumbs items={breadcrumbs} /> : null}
       <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
         <div className="min-w-0 space-y-1.5">

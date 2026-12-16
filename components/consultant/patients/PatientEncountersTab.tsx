@@ -116,7 +116,7 @@ function EncounterCard({
   const status = (encounter.status ?? "").toLowerCase();
 
   return (
-    <div className="border border-border">
+    <div className="overflow-hidden rounded-2xl bg-white">
       <div className="flex items-start gap-3 p-4">
         <button
           type="button"
@@ -164,7 +164,7 @@ function EncounterCard({
       </div>
 
       {expanded ? (
-        <div className="space-y-4 border-t border-border px-4 py-4">
+        <div className="space-y-4 border-t border-border/60 px-4 py-4">
           {/* Clinical summary */}
           {encounter.clinicalSummary ? (
             <div className="space-y-1">
@@ -197,7 +197,7 @@ function EncounterCard({
                   </Badge>
                 )}
               </h4>
-              <div className="grid gap-3 border border-border p-3 sm:grid-cols-2">
+              <div className="grid gap-3 rounded-xl bg-background p-3 sm:grid-cols-2">
                 <SoapSection label="Subjective" content={latestSoap.subjective} />
                 <SoapSection label="Objective" content={latestSoap.objective} />
                 <SoapSection label="Assessment" content={latestSoap.assessment} />
@@ -215,7 +215,7 @@ function EncounterCard({
                 <Stethoscope className="size-3.5" />
                 Diagnoses
               </h4>
-              <ul className="divide-y divide-border border border-border">
+              <ul className="divide-y divide-border/70 rounded-xl bg-background">
                 {encounter.diagnoses.map((dx) => (
                   <li
                     key={dx.id}
@@ -253,7 +253,7 @@ function EncounterCard({
               </h4>
               <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
                 {encounter.observations.map((obs) => (
-                  <div key={obs.id} className="border border-border px-3 py-2">
+                  <div key={obs.id} className="rounded-xl bg-background px-3 py-2">
                     <p className="text-xs text-muted">{titleCase(obs.type)}</p>
                     <p className="mt-0.5 text-sm font-semibold tabular-nums text-ink">
                       {obs.valueNumeric != null
@@ -278,7 +278,7 @@ function EncounterCard({
                 <CheckCircle2 className="size-3.5" />
                 Care plan actions
               </h4>
-              <ul className="divide-y divide-border border border-border">
+              <ul className="divide-y divide-border/70 rounded-xl bg-background">
                 {encounter.carePlanActions.map((action) => (
                   <li
                     key={action.id}
@@ -346,7 +346,7 @@ export function PatientEncountersTab({
 
   return (
     <div className="min-w-0 space-y-4">
-      <header className="flex flex-wrap items-center justify-between gap-3 border-b border-border pb-3">
+      <header className="flex flex-wrap items-center justify-between gap-3 pb-2">
         <h2 className="flex items-center gap-2 text-base font-semibold text-text">
           <Stethoscope className="size-4 text-primary" />
           Encounters
@@ -410,7 +410,7 @@ export function PatientEncountersTab({
               {carePlanActions.length}
             </span>
           </h3>
-          <ul className="divide-y divide-border border border-border">
+          <ul className="divide-y divide-border/70 rounded-2xl bg-white px-4">
             {carePlanActions.map((action) => (
               <li
                 key={action.id}

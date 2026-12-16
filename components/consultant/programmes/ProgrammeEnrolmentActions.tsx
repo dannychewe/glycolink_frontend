@@ -176,7 +176,7 @@ export function ProgrammeEnrolmentActions({
             Enrolment actions
             <ChevronDown className="size-4" />
           </summary>
-          <div className="absolute right-0 z-40 mt-1 w-56 rounded-lg border border-border bg-surface p-1 shadow-soft">
+          <div className="absolute right-0 z-40 mt-1 w-56 rounded-lg border border-border bg-surface p-1">
             {available.map((item) => (
               <button
                 key={item.key}

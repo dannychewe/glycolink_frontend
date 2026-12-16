@@ -4,7 +4,7 @@ import { FormEvent, useEffect, useState } from "react";
 import { useMutation, useQuery } from "@apollo/client";
 import {
   FileText, Stethoscope, Activity, ListChecks, MessageSquare,
-  CheckCircle, AlertCircle, Lock, Clock, ClipboardList, FlaskConical, Pill, Video,
+  CheckCircle, AlertCircle, Clock, ClipboardList, FlaskConical, Pill, Video,
 } from "lucide-react";
 import {
   ADD_AMENDMENT_MUTATION,
@@ -29,6 +29,8 @@ import { EncounterLabOrders } from "@/components/consultant/labs/EncounterLabOrd
 import { EncounterPrescriptions } from "@/components/consultant/prescriptions/EncounterPrescriptions";
 import { getGraphQLErrorMessage } from "@/features/auth/auth-context";
 import { DetailModal } from "@/components/ui/detail-modal";
+import { PageHeader } from "@/components/ui/page-header";
+import { SearchableSelector } from "@/components/ui/searchable-selector";
 
 // ─── Types ───────────────────────────────────────────────
 
@@ -229,7 +231,7 @@ function SoapTab({ encounter, onRefresh }: { encounter: Encounter; onRefresh: ()
           {showHistory ? (
             <div className="mt-3 space-y-2">
               {[...encounter.soapVersions].reverse().map((v) => (
-                <div key={v.id} className="rounded-xl border border-border bg-background px-4 py-3 text-xs">
+                <div key={v.id} className="rounded-xl bg-primary/[0.045] px-4 py-3 text-xs">
                   <p className="font-medium text-text">Version {v.versionNumber} · {formatTime(v.createdAt)}</p>
                   {v.subjective ? <p className="mt-1 text-muted"><strong>S:</strong> {v.subjective}</p> : null}
                   {v.assessment ? <p className="text-muted"><strong>A:</strong> {v.assessment}</p> : null}
@@ -376,7 +378,7 @@ function ObservationsTab({ encounter, onRefresh }: { encounter: Encounter; onRef
       {encounter.observations.length > 0 ? (
         <div className="grid gap-2 sm:grid-cols-2">
           {encounter.observations.map((obs) => (
-            <div key={obs.id} className="rounded-xl border border-border bg-surface px-4 py-3">
+            <div key={obs.id} className="rounded-xl bg-white px-4 py-3">
               <p className="text-xs font-semibold uppercase tracking-[0.12em] text-muted">{obs.type.replace(/_/g, " ")}</p>
               <p className="mt-1 text-lg font-semibold text-text">
                 {obs.valueNumeric != null ? obs.valueNumeric : obs.valueText ?? "—"}
@@ -397,18 +399,10 @@ function ObservationsTab({ encounter, onRefresh }: { encounter: Encounter; onRef
         <form onSubmit={(e) => void handleAdd(e)} className="space-y-4">
           <div className="grid gap-3 sm:grid-cols-2">
             <div className="space-y-2 sm:col-span-2">
-              <Label htmlFor="obsType">Type</Label>
-              <select
-                id="obsType"
-                className="flex h-11 w-full rounded-xl border border-border bg-background px-3 text-sm text-text outline-none transition focus:border-primary focus:ring-2 focus:ring-primary/20"
-                value={form.type}
-                onChange={(e) => {
-                  const opt = OBSERVATION_TYPE_OPTIONS.find((o) => o.value === e.target.value);
-                  setForm((p) => ({ ...p, type: e.target.value, unit: opt?.unit ?? "" }));
-                }}
-              >
-                {OBSERVATION_TYPE_OPTIONS.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
-              </select>
+              <SearchableSelector id="obsType" label="Type" value={form.type} options={OBSERVATION_TYPE_OPTIONS.map((option) => ({ value: option.value, label: option.label }))} placeholder="Search observation types" onChange={(type) => {
+                const option = OBSERVATION_TYPE_OPTIONS.find((item) => item.value === type);
+                setForm((current) => ({ ...current, type, unit: option?.unit ?? "" }));
+              }} />
             </div>
             <div className="space-y-2">
               <Label htmlFor="obsValue">Value</Label>
@@ -651,7 +645,7 @@ export function GraphqlEncounterWorkspace({ encounterId }: { encounterId: string
 
   if (error || !encounter) {
     return (
-      <div className="rounded-xl border border-warning/30 bg-warning/5 px-4 py-4 text-sm text-warning">
+      <div className="rounded-xl bg-warning/10 px-4 py-4 text-sm text-warning">
         {getGraphQLErrorMessage(error, "Unable to load encounter. It may not exist or you may not have access.")}
       </div>
     );
@@ -670,75 +664,23 @@ export function GraphqlEncounterWorkspace({ encounterId }: { encounterId: string
 
   return (
     <div className="space-y-6">
-      {/* Header card */}
-      <div className={cn(
-        "rounded-lg border-l-4 bg-ink p-5 text-white sm:p-6",
-        isFinalized ? "border-l-success" : "border-l-primary",
-      )}>
-        <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
-          <div className="space-y-2">
-            <div className="flex items-center gap-2 text-sm text-white/80">
-              {isFinalized ? <Lock className="size-4" /> : <Clock className="size-4" />}
-              {isFinalized ? "Finalized encounter" : `Session ${elapsed}`}
-            </div>
-            <p className="text-lg font-semibold">
-              {encounter.patientName}
-            </p>
-            <div className="flex flex-wrap items-center gap-2">
-              <span className="rounded-full bg-white/15 px-2.5 py-0.5 text-xs">
-                {encounter.status}
-              </span>
-              {encounter.encounterType ? (
-                <span className="rounded-full bg-white/15 px-2.5 py-0.5 text-xs capitalize">
-                  {encounter.encounterType.replace(/_/g, " ").toLowerCase()}
-                </span>
-              ) : null}
-              <span className="rounded-full bg-white/15 px-2.5 py-0.5 text-xs">
-                Started {formatTime(encounter.startedAt)}
-              </span>
-            </div>
-          </div>
-
-          {!isFinalized ? (
-            <div className="flex shrink-0 flex-col items-start gap-2 sm:items-end">
-              {isTelemedicine ? (
-                <Button
-                  href={`/consultant/appointments/${encounter.appointmentId}/video`}
-                  variant="primary"
-                  size="sm"
-                  className="bg-white text-ink hover:bg-white/90"
-                >
-                  <Video className="size-4" />
-                  Join video consultation
-                </Button>
-              ) : null}
-              <Button
-                type="button"
-                variant="secondary"
-                size="sm"
-                disabled={finalizing || !hasSavedSoap}
-                onClick={() => void handleFinalize()}
-                className="bg-white/20 border-white/30 text-white hover:bg-white/30"
-              >
-                {finalizing ? "Finalizing..." : "Finalize Encounter"}
-              </Button>
-              {!hasSavedSoap ? (
-                <span className="max-w-56 text-right text-xs text-white/70">Save at least one SOAP section before finalizing.</span>
-              ) : null}
-            </div>
-          ) : (
-            <div className="flex shrink-0 items-center gap-2 rounded-xl bg-white/15 px-3 py-2 text-sm">
-              <CheckCircle className="size-4" />
-              {encounter.finalizedAt ? formatTime(encounter.finalizedAt) : "Finalized"}
-            </div>
-          )}
-        </div>
-      </div>
+      <PageHeader
+        title={encounter.patientName}
+        breadcrumbs={[{ label: "Consultations", href: "/consultant/consultations" }, { label: "Encounter" }]}
+        description={<span className="flex flex-wrap items-center gap-2"><Badge variant={isFinalized ? "success" : "primary"}>{isFinalized ? "Finalized" : `In progress · ${elapsed}`}</Badge>{encounter.encounterType ? <span>{encounter.encounterType.replace(/_/g, " ").toLowerCase()}</span> : null}<span>Started {formatTime(encounter.startedAt)}</span></span>}
+        actions={(
+          <>
+            {!isFinalized && isTelemedicine ? <Button href={`/consultant/appointments/${encounter.appointmentId}/video`} size="sm"><Video className="size-4" />Join video consultation</Button> : null}
+            {!isFinalized ? <Button type="button" variant="secondary" size="sm" disabled={finalizing || !hasSavedSoap} onClick={() => void handleFinalize()}>{finalizing ? "Finalizing…" : "Finalize encounter"}</Button> : <Badge variant="success"><CheckCircle className="mr-1 size-3.5" />{encounter.finalizedAt ? formatTime(encounter.finalizedAt) : "Finalized"}</Badge>}
+          </>
+        )}
+      />
+      {!isFinalized && !hasSavedSoap ? <p className="-mt-4 text-sm text-muted">Save at least one SOAP section before finalizing.</p> : null}
 
       <InlineAlert alert={finalizeAlert} onDismiss={() => setFinalizeAlert(null)} />
 
       {isFinalized ? (
-        <div className="rounded-lg border border-success/25 bg-success/5 px-4 py-3.5 text-sm text-success">
+        <div className="rounded-xl bg-success/10 px-4 py-3.5 text-sm text-success">
           This encounter is finalized. You can now issue prescriptions and lab orders from the{" "}
           <a href="/consultant/appointments" className="font-medium underline">appointments page</a>.
           Use the Amendments tab to add corrections to these notes.
@@ -746,18 +688,18 @@ export function GraphqlEncounterWorkspace({ encounterId }: { encounterId: string
       ) : null}
 
       {/* Tabs */}
-      <div className="border-b border-border">
-        <nav className="-mb-px flex flex-wrap gap-1">
+      <div className="flex gap-1 overflow-x-auto rounded-xl bg-slate-100 p-1">
+        <nav className="flex min-w-max flex-wrap gap-1" aria-label="Encounter sections">
           {tabs.map((tab) => (
             <button
               key={tab.key}
               type="button"
               onClick={() => setActiveTab(tab.key)}
               className={cn(
-                "flex items-center gap-1.5 px-1 pb-3 text-sm font-medium transition mr-4",
+                "flex items-center gap-1.5 rounded-lg px-3.5 py-2 text-sm font-medium transition",
                 activeTab === tab.key
-                  ? "border-b-2 border-primary text-primary"
-                  : "text-muted hover:text-text",
+                  ? "bg-white font-semibold text-primary"
+                  : "text-slate-600 hover:bg-white/70 hover:text-slate-900",
               )}
             >
               {tab.icon}

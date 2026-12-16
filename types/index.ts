@@ -296,20 +296,6 @@ export type ConsultantPrescription = ConsultantPatientPrescription & {
   medications: ConsultantPrescriptionMedication[];
 };
 
-export type ConsultantLabReview = {
-  id: string;
-  patientName: string;
-  testName: string;
-  resultSummary: string;
-  resultValue: string;
-  unit: string;
-  interpretation: "NORMAL" | "HIGH" | "CRITICAL";
-  orderedBy: string;
-  dateOrdered: string;
-  status: Extract<LabOrderStatus, "RESULT_READY" | "REVIEWED">;
-  doctorNotes?: string;
-};
-
 export type ConsultantAvailabilityDay =
   | "Monday"
   | "Tuesday"

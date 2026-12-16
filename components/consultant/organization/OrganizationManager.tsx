@@ -38,6 +38,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { PageHeader } from "@/components/ui/page-header";
+import { DetailModal } from "@/components/ui/detail-modal";
 import { cn } from "@/lib/utils/cn";
 
 type OrgSummary = {
@@ -588,7 +589,8 @@ export function OrganizationMembersPageView({ organizationId }: { organizationId
       <AlertBanner alert={alert} onDismiss={() => setAlert(null)} />
 
       {showInviteForm ? (
-        <form onSubmit={(event) => void handleInvite(event)} className="max-w-3xl space-y-4 rounded-lg border border-primary/20 bg-primary/5 p-5">
+        <DetailModal title="Invite provider" subtitle="Send an organization invitation by email." onClose={() => { if (!inviting) setShowInviteForm(false); }} className="sm:max-w-xl">
+        <form onSubmit={(event) => void handleInvite(event)} className="space-y-4">
           <div className="space-y-2">
             <Label htmlFor="inviteProviderEmail">Provider email <span className="text-danger">*</span></Label>
             <Input id="inviteProviderEmail" type="email" placeholder="doctor@example.com" value={inviteForm.email} onChange={(event) => setInviteForm((current) => ({ ...current, email: event.target.value }))} required />
@@ -602,6 +604,7 @@ export function OrganizationMembersPageView({ organizationId }: { organizationId
             <Button type="button" variant="secondary" onClick={() => setShowInviteForm(false)}>Cancel</Button>
           </div>
         </form>
+        </DetailModal>
       ) : null}
 
       {members.length === 0 ? (
@@ -686,11 +689,12 @@ function InviteRow({ invite, onRefresh }: { invite: OrgInvite; onRefresh: () => 
       </div>
 
       {showRejectForm ? (
-        <form onSubmit={(event) => void handleReject(event)} className="mt-3 flex flex-col gap-2 sm:flex-row">
-          <Input placeholder="Reason, optional" value={reason} onChange={(event) => setReason(event.target.value)} className="flex-1" />
-          <Button type="submit" size="sm" disabled={rejecting}>{rejecting ? "Saving..." : "Confirm"}</Button>
-          <Button type="button" size="sm" variant="secondary" onClick={() => setShowRejectForm(false)}>Cancel</Button>
-        </form>
+        <DetailModal title="Reject provider invitation" subtitle="Add a reason for the decision if needed." onClose={() => { if (!rejecting) setShowRejectForm(false); }} className="sm:max-w-lg">
+          <form onSubmit={(event) => void handleReject(event)} className="space-y-4">
+            <div className="space-y-2"><Label htmlFor={`reject-reason-${invite.id}`}>Reason (optional)</Label><Input id={`reject-reason-${invite.id}`} value={reason} onChange={(event) => setReason(event.target.value)} /></div>
+            <div className="flex justify-end gap-2"><Button type="button" size="sm" variant="secondary" onClick={() => setShowRejectForm(false)}>Cancel</Button><Button type="submit" size="sm" disabled={rejecting}>{rejecting ? "Saving..." : "Confirm rejection"}</Button></div>
+          </form>
+        </DetailModal>
       ) : null}
     </div>
   );

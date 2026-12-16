@@ -6,9 +6,8 @@ export default function ConsultantLabsPage() {
   return (
     <Container className="space-y-6 py-2">
       <PageHeader
-        eyebrow="Consultant Workspace"
-        title="Lab Reviews"
-        description="Review uploaded results, add clinical notes, and close completed lab orders."
+        title="Lab reviews"
+        description="Review uploaded results and follow up on critical findings."
       />
 
       <GraphqlLabsList />

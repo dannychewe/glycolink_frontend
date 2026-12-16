@@ -16,6 +16,8 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
+import { DetailModal } from "@/components/ui/detail-modal";
+import { SearchableSelector } from "@/components/ui/searchable-selector";
 import { getGraphQLErrorMessage } from "@/features/auth/auth-context";
 import { cn } from "@/lib/utils/cn";
 
@@ -127,8 +129,7 @@ function RevokePanel({
   }
 
   return (
-    <form onSubmit={(e) => void handleSubmit(e)} className="mt-3 space-y-3 rounded-lg border border-danger/20 bg-danger/5 px-4 py-4">
-      <p className="text-xs font-semibold uppercase tracking-[0.14em] text-danger">Revoke Prescription</p>
+    <form onSubmit={(e) => void handleSubmit(e)} className="space-y-3">
       <InlineAlert alert={alert} onDismiss={() => setAlert(null)} />
       <div className="space-y-1.5">
         <Label htmlFor={`revoke-reason-${prescriptionId}`}>
@@ -219,11 +220,9 @@ function PrescriptionCard({
           {isActive ? (
             <div className="pt-1">
               {showRevoke ? (
-                <RevokePanel
-                  prescriptionId={prescription.id}
-                  encounterId={encounterId}
-                  onDone={() => setShowRevoke(false)}
-                />
+                <DetailModal title="Revoke prescription" subtitle="Add the clinical reason for revoking this prescription." onClose={() => setShowRevoke(false)} className="sm:max-w-xl">
+                  <RevokePanel prescriptionId={prescription.id} encounterId={encounterId} onDone={() => setShowRevoke(false)} />
+                </DetailModal>
               ) : (
                 <button
                   type="button"
@@ -314,8 +313,7 @@ function CreatePrescriptionForm({
   }
 
   return (
-    <form onSubmit={(e) => void handleSubmit(e)} className="space-y-4 rounded-lg border border-border bg-surface p-5">
-      <p className="text-sm font-semibold text-text">New Prescription</p>
+    <form onSubmit={(e) => void handleSubmit(e)} className="space-y-4">
       <InlineAlert alert={alert} onDismiss={() => setAlert(null)} />
 
       <div className="space-y-3">
@@ -362,33 +360,9 @@ function CreatePrescriptionForm({
                 />
               </div>
 
-              <div className="space-y-1.5">
-                <Label htmlFor={`frequency-${idx}`}>Frequency</Label>
-                <select
-                  id={`frequency-${idx}`}
-                  value={item.frequency}
-                  onChange={(e) => updateItem(idx, "frequency", e.target.value)}
-                  className="flex h-11 w-full rounded-xl border border-border bg-background px-3 text-sm text-text outline-none transition focus:border-primary focus:ring-2 focus:ring-primary/20"
-                >
-                  {FREQUENCY_OPTIONS.map((o) => (
-                    <option key={o.value} value={o.value}>{o.label}</option>
-                  ))}
-                </select>
-              </div>
+              <SearchableSelector id={`frequency-${idx}`} label="Frequency" value={item.frequency} options={FREQUENCY_OPTIONS.map((option) => ({ value: option.value, label: option.label }))} placeholder="Search frequency" onChange={(value) => updateItem(idx, "frequency", value)} />
 
-              <div className="space-y-1.5">
-                <Label htmlFor={`route-${idx}`}>Route</Label>
-                <select
-                  id={`route-${idx}`}
-                  value={item.route}
-                  onChange={(e) => updateItem(idx, "route", e.target.value)}
-                  className="flex h-11 w-full rounded-xl border border-border bg-background px-3 text-sm text-text outline-none transition focus:border-primary focus:ring-2 focus:ring-primary/20"
-                >
-                  {ROUTE_OPTIONS.map((o) => (
-                    <option key={o.value} value={o.value}>{o.label}</option>
-                  ))}
-                </select>
-              </div>
+              <SearchableSelector id={`route-${idx}`} label="Route" value={item.route} options={ROUTE_OPTIONS.map((option) => ({ value: option.value, label: option.label }))} placeholder="Search route" onChange={(value) => updateItem(idx, "route", value)} />
 
               <div className="space-y-1.5">
                 <Label htmlFor={`duration-${idx}`}>Duration (days) <span className="text-danger">*</span></Label>
@@ -489,10 +463,9 @@ export function EncounterPrescriptions({
 
       {isFinalized ? (
         showForm ? (
-          <CreatePrescriptionForm
-            encounterId={encounterId}
-            onCreated={() => setShowForm(false)}
-          />
+          <DetailModal title="New prescription" subtitle="Issue medications for this finalized encounter." onClose={() => setShowForm(false)} className="sm:max-w-3xl">
+            <CreatePrescriptionForm encounterId={encounterId} onCreated={() => setShowForm(false)} />
+          </DetailModal>
         ) : (
           <Button variant="secondary" size="sm" onClick={() => setShowForm(true)}>
             <Plus className="size-4" />

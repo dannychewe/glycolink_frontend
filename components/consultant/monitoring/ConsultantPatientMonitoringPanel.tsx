@@ -38,6 +38,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select } from "@/components/ui/select";
 import { WorkspaceTabs } from "@/components/ui/workspace-tabs";
+import { PageHeader } from "@/components/ui/page-header";
 
 const CHART_COLORS = {
   primary: "var(--color-primary-500)",
@@ -123,7 +124,7 @@ function ChartTooltip({
   if (!active || !payload?.length) return null;
   const entry = payload[0];
   return (
-    <div className="border border-border bg-surface px-3 py-2 text-xs">
+    <div className="rounded-xl bg-white px-3 py-2 text-xs">
       <p className="font-medium text-ink">{label}</p>
       <p className="mt-1 text-muted">
         Avg:{" "}
@@ -173,7 +174,7 @@ function GlucoseTrendChart({
   }
 
   return (
-    <div className="h-56 w-full">
+      <div className="h-56 w-full">
       <ResponsiveContainer width="100%" height="100%">
         <AreaChart
           data={data}
@@ -654,21 +655,12 @@ export function ConsultantPatientMonitoringPanel({
   return (
     <section className="min-w-0 space-y-4" aria-busy={query.loading}>
       {/* ── Header ── */}
-      <header className="flex flex-wrap items-center justify-between gap-3">
-        <div className="min-w-0 flex-1 basis-48">
-          <Heading
-            className={`flex items-center gap-2 font-semibold text-ink ${standalone ? "text-xl" : "text-base"}`}
-          >
-            <Activity className="size-4 text-primary" />
-            Glucose monitoring
-          </Heading>
-          <p className="mt-1 break-words text-xs text-muted">
-            {monitoring.patient.fullName ??
-              monitoring.patient.email ??
-              "Patient"}
-          </p>
-        </div>
-        <div className="flex items-center gap-2">
+      <PageHeader
+        eyebrow="Patient monitoring"
+        title="Glucose monitoring"
+        description={monitoring.patient.fullName ?? monitoring.patient.email ?? "Patient"}
+        actions={(
+          <>
           <Select
             className="w-36"
             aria-label="Monitoring summary period"
@@ -692,16 +684,18 @@ export function ConsultantPatientMonitoringPanel({
           <Button
             type="button"
             size="sm"
-            variant="ghost"
+            variant="secondary"
             title="Refresh monitoring"
             aria-label="Refresh monitoring"
             disabled={query.loading}
             onClick={() => void query.refetch()}
           >
             <RefreshCw className="size-4" />
+            Refresh
           </Button>
-        </div>
-      </header>
+          </>
+        )}
+      />
 
       {query.error ? (
         <p role="alert" className="text-sm text-danger">
@@ -710,7 +704,7 @@ export function ConsultantPatientMonitoringPanel({
       ) : null}
 
       {/* ── Hero metrics (always visible) ── */}
-      <dl className="grid gap-4 border border-border p-4 sm:grid-cols-3">
+      <dl className="grid gap-5 rounded-2xl bg-white p-5 sm:grid-cols-3">
         <div className="min-w-0 space-y-1">
           <dt className="text-xs text-muted">Latest glucose</dt>
           <dd className="flex flex-wrap items-baseline gap-2 text-2xl font-semibold tabular-nums text-ink">
@@ -749,7 +743,7 @@ export function ConsultantPatientMonitoringPanel({
       {openAlerts.length > 0 ? (
         <button
           type="button"
-          className="flex w-full items-center gap-3 border border-warning/40 bg-warning/5 px-4 py-3 text-left text-sm text-warning transition-colors hover:bg-warning/10"
+          className="flex w-full items-center gap-3 rounded-xl bg-warning/10 px-4 py-3 text-left text-sm text-warning transition-colors hover:bg-warning/15"
           onClick={() => {
             setTab("alerts");
             setAlertFilter("open");
@@ -793,7 +787,7 @@ export function ConsultantPatientMonitoringPanel({
         className="space-y-5"
       >
         {/* Glucose trend chart */}
-        <div className="space-y-3">
+          <div className="space-y-3 rounded-2xl bg-white p-5">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <h3 className="text-sm font-semibold text-ink">
               Glucose trend{" "}
@@ -813,7 +807,7 @@ export function ConsultantPatientMonitoringPanel({
         </div>
 
         {/* Period stats */}
-        <div className="space-y-3 border-t border-border pt-4">
+        <div className="space-y-3 rounded-2xl bg-white p-5">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <h3 className="text-sm font-semibold text-ink">Period summary</h3>
             <Badge
@@ -857,7 +851,7 @@ export function ConsultantPatientMonitoringPanel({
         </div>
 
         {/* Threshold */}
-        <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border pt-4">
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl bg-primary/[0.06] p-4">
           <div>
             <h3 className="text-sm font-semibold text-ink">Alert threshold</h3>
             <p className="mt-1 text-sm tabular-nums text-muted">
@@ -886,7 +880,7 @@ export function ConsultantPatientMonitoringPanel({
         hidden={tab !== "readings"}
       >
         {recentReadings.length ? (
-          <ul aria-label="Recent glucose readings" className="divide-y divide-border rounded-lg border border-border bg-surface">
+          <ul aria-label="Recent glucose readings" className="divide-y divide-border/70 rounded-2xl bg-white px-4">
             {recentReadings.map((reading) => <li key={reading.id} className="flex flex-wrap items-center justify-between gap-3 px-4 py-3.5"><div><p className="text-xs text-muted">{formatDateTime(reading.recordedAt)}</p><p className="mt-1 font-semibold tabular-nums">{num(reading.value)} <span className="text-sm font-normal text-muted">{reading.unit ?? GLUCOSE_UNIT}</span></p></div><Badge className="rounded-md tracking-normal" variant={tone(reading.flag)}>{titleCase(reading.flag)}</Badge></li>)}
           </ul>
         ) : (

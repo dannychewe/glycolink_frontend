@@ -371,7 +371,7 @@ export function CarePlanManager({
 
   return (
     <section className="space-y-4">
-      <header className="flex flex-wrap items-center justify-between gap-3 border-b border-border pb-3">
+      <header className="flex flex-wrap items-center justify-between gap-3 pb-2">
         <h2 className="flex items-center gap-2 text-base font-semibold">
           <ClipboardPlus className="size-4 text-primary" />
           Patient Care Plans
@@ -397,7 +397,7 @@ export function CarePlanManager({
         ) : null}
 
         {carePlans.length === 0 && !showCreate ? (
-          <p className="border-y border-border px-4 py-8 text-center text-sm text-muted">
+          <p className="rounded-xl bg-white px-4 py-8 text-center text-sm text-muted">
             No patient care plans shared.
           </p>
         ) : null}
@@ -405,7 +405,7 @@ export function CarePlanManager({
         {carePlans.map((plan) => (
           <div
             key={plan.id}
-            className="flex flex-wrap items-center justify-between gap-3 border-b border-border py-3"
+            className="flex flex-wrap items-center justify-between gap-3 border-b border-border/60 py-4 last:border-b-0"
           >
             <div className="min-w-0 flex-1">
               <div className="min-w-0 space-y-1">

@@ -16,7 +16,7 @@ export default async function LoginPage({ searchParams }: LoginPageProps) {
       : undefined;
 
   return (
-    <PublicOnly>
+    <PublicOnly allowAccountSwitch>
       <AuthCard
         title="Welcome back"
         notice={notice}

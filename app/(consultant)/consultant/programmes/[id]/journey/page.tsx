@@ -9,7 +9,7 @@ export default async function ProgrammeJourneyPage({
 }) {
   const { id } = await params;
   return (
-    <Container className="max-w-6xl space-y-6 py-2">
+    <Container className="space-y-6 py-2">
       <ProgrammePermissionGate permissions={["programme.manage"]}>
         <ProgrammeAdminDashboard workflow="journey" programmeId={id} />
       </ProgrammePermissionGate>

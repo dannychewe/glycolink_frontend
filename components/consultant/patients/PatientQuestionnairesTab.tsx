@@ -175,7 +175,7 @@ function ResponseDetailModal({
               No questions in this questionnaire.
             </p>
           ) : (
-            <ol className="divide-y divide-border border border-border">
+            <ol className="divide-y divide-border/70 rounded-2xl bg-white px-4">
               {sortedQuestions.map((q, idx) => {
                 const answer = response.answers.find(
                   (a) => a.questionId === q.id,
@@ -238,7 +238,7 @@ export function PatientQuestionnairesTab({
 
   return (
     <div className="min-w-0 space-y-4">
-      <header className="flex flex-wrap items-center justify-between gap-3 border-b border-border pb-3">
+      <header className="flex flex-wrap items-center justify-between gap-3 pb-2">
         <h2 className="flex items-center gap-2 text-base font-semibold text-text">
           <FileText className="size-4 text-primary" />
           Questionnaires
@@ -282,7 +282,7 @@ export function PatientQuestionnairesTab({
             return (
               <div
                 key={p.id}
-                className="flex items-start justify-between gap-3 border border-border p-4"
+                className="flex items-start justify-between gap-3 rounded-xl bg-white p-4"
               >
                 <button
                   type="button"

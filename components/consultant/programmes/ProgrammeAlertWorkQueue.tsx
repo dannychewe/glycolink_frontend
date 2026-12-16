@@ -6,6 +6,8 @@ import { useMutation, useQuery } from "@apollo/client";
 import { AlertTriangle, CheckCircle2, ClipboardList, RotateCcw, Send, UserPlus, PhoneCall } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { SectionHeading } from "@/components/ui/section-heading";
+import { SurfaceSection } from "@/components/ui/surface-section";
 import { getGraphQLErrorMessage } from "@/lib/auth/session";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -319,15 +321,11 @@ function AlertDetail({
   }
 
   return (
-    <Panel>
-      <PanelHeader>
-        <PanelTitle icon={ClipboardList}>Alert Detail</PanelTitle>
-        <div className="flex flex-wrap gap-2">
+    <SurfaceSection className="space-y-5">
+      <SectionHeading title="Alert detail" icon={ClipboardList} action={<div className="flex flex-wrap gap-2">
           <Badge variant={severityVariant(alert.severity)}>{titleCase(alert.severity)}</Badge>
           <Badge variant={statusVariant(alert.status)}>{titleCase(alert.status)}</Badge>
-        </div>
-      </PanelHeader>
-      <PanelBody className="space-y-5">
+        </div>} />
         {error ? <p className="rounded-lg border border-danger/30 bg-danger/5 px-3 py-2 text-sm text-danger">{error}</p> : null}
         {[interventionsQuery, ownershipQuery, enrolmentQuery].map((query, index) => query.error ? (
           <div key={index} role="alert" className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-danger/30 bg-danger/5 px-3 py-2 text-sm text-danger">
@@ -335,7 +333,7 @@ function AlertDetail({
             <Button type="button" size="sm" variant="secondary" disabled={query.loading} onClick={() => void query.refetch()}>Retry</Button>
           </div>
         ) : null)}
-        <div className="rounded-lg border border-border bg-background px-4 py-3">
+        <div className="rounded-xl bg-primary/[0.045] px-4 py-3">
           <p className="break-words text-sm font-semibold text-text">{alert.message ?? titleCase(alert.type)}</p>
           <p className="mt-1 text-xs text-muted">
             {titleCase(alert.category)} · due {formatDateTime(alert.dueAt)} · queued {formatDateTime(alert.queuedAt ?? alert.createdAt)}
@@ -350,7 +348,7 @@ function AlertDetail({
           </p>
         </div>
 
-        {isOpen ? <section className="space-y-3 rounded-lg border border-border p-4">
+        {isOpen ? <section className="space-y-3 rounded-xl bg-primary/[0.045] p-4">
           <div><h3 className="text-sm font-semibold text-text">Alert actions</h3><p className="mt-1 text-xs text-muted">Choose one action to review, assign, contact, or document this alert.</p></div>
           <div className="flex flex-wrap gap-2">
             <Button type="button" size="sm" variant="secondary" disabled={!canManageAlerts || saving} onClick={() => void run(() => claim({ variables: { alertId: alert.id } }))}>Claim</Button>
@@ -364,7 +362,7 @@ function AlertDetail({
           </div>
         </section> : null}
 
-        {isClosed ? <section className="space-y-3 rounded-lg border border-border p-4"><div><h3 className="text-sm font-semibold text-text">Closed alert</h3><p className="mt-1 text-xs text-muted">This alert is closed. Reopen it to continue clinical work.</p></div><Button type="button" size="sm" variant="secondary" disabled={!canManageAlerts} onClick={() => setActiveAction("reopen")}><RotateCcw className="size-4" />Reopen alert</Button></section> : null}
+        {isClosed ? <section className="space-y-3 rounded-xl bg-primary/[0.045] p-4"><div><h3 className="text-sm font-semibold text-text">Closed alert</h3><p className="mt-1 text-xs text-muted">This alert is closed. Reopen it to continue clinical work.</p></div><Button type="button" size="sm" variant="secondary" disabled={!canManageAlerts} onClick={() => setActiveAction("reopen")}><RotateCcw className="size-4" />Reopen alert</Button></section> : null}
 
         {activeAction ? <DetailModal
           title={{ contact: "Record patient contact", ownership: "Manage alert ownership", escalation: "Escalate alert", intervention: "Add clinical note", resolve: "Resolve alert", dismiss: "Dismiss alert", reopen: "Reopen alert" }[activeAction]}
@@ -425,7 +423,7 @@ function AlertDetail({
           ) : (
             <div className="space-y-2">
               {(interventionsQuery.data?.alertInterventions ?? []).map((item) => (
-                <div key={item.id} className="rounded-lg border border-border bg-background px-3 py-2">
+                <div key={item.id} className="rounded-lg bg-primary/[0.045] px-3 py-2">
               <p className="break-words text-sm font-medium text-text">{titleCase(item.actionType)}</p>
                   <p className="mt-1 text-xs text-muted">
                     {formatDateTime(item.occurredAt)} · {titleCase(item.visibility)}
@@ -445,7 +443,7 @@ function AlertDetail({
           ) : (
             <div className="space-y-2">
               {(ownershipQuery.data?.alertOwnershipHistory ?? []).map((item) => (
-                <div key={item.id} className="rounded-lg border border-border bg-background px-3 py-2">
+                <div key={item.id} className="rounded-lg bg-primary/[0.045] px-3 py-2">
                   <p className="break-words text-sm font-medium text-text">
                     {item.newOwnerUserId ? item.newOwnerDisplayName || staffLabel(item.newOwnerUserId) : "Returned to queue"}
                   </p>
@@ -459,8 +457,7 @@ function AlertDetail({
           )}
         </div>
         </div>
-      </PanelBody>
-    </Panel>
+    </SurfaceSection>
   );
 }
 

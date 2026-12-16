@@ -79,8 +79,8 @@ export const MY_APPOINTMENTS_QUERY = gql`
 `;
 
 export const CONSULTANT_APPOINTMENTS_PAGE_QUERY = gql`
-  query ConsultantAppointmentsPage($view: String!, $page: Int, $limit: Int) {
-    consultantAppointmentsPage(view: $view, page: $page, limit: $limit) {
+  query ConsultantAppointmentsPage($view: String!, $search: String, $page: Int, $limit: Int) {
+    consultantAppointmentsPage(view: $view, search: $search, page: $page, limit: $limit) {
       items {
         id
         patientId
@@ -101,6 +101,33 @@ export const CONSULTANT_APPOINTMENTS_PAGE_QUERY = gql`
       total
       page
       limit
+    }
+  }
+`;
+
+export const CONSULTANT_APPOINTMENT_DETAIL_QUERY = gql`
+  query ConsultantAppointmentDetail($id: UUID!) {
+    appointment(id: $id) {
+      id
+      patientId
+      patientName
+      providerId
+      providerName
+      organizationId
+      consultationType
+      source
+      startsAt
+      endsAt
+      status
+      cancelReason
+      cancelledAt
+      completedAt
+      rescheduledFromAppointmentId
+      followUpStatus
+      followUpRequestedAt
+      followUpDecidedAt
+      followUpMessage
+      followUpResponseMessage
     }
   }
 `;

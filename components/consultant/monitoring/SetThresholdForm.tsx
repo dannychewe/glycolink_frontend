@@ -17,6 +17,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { SearchableSelector } from "@/components/ui/searchable-selector";
+import { SurfaceSection } from "@/components/ui/surface-section";
 
 type ThresholdFormValues = {
   patientId: string;
@@ -124,7 +125,7 @@ export function SetThresholdForm() {
   });
 
   return (
-    <div className="rounded-lg border border-border bg-surface p-5 sm:p-6">
+    <SurfaceSection className="space-y-5">
       <div className="mb-5 space-y-1">
         <h3 className="text-base font-semibold text-text">Patient glucose threshold</h3>
         <p className="text-sm text-muted">
@@ -134,13 +135,13 @@ export function SetThresholdForm() {
       </div>
 
       {error ? (
-        <div className="mb-4 rounded-xl border border-warning/30 bg-warning/5 px-4 py-3 text-sm text-warning">
+        <div className="rounded-xl bg-warning/10 px-4 py-3 text-sm text-warning">
           {getGraphQLErrorMessage(error, "Failed to set threshold. Please try again.")}
         </div>
       ) : null}
 
       {succeeded ? (
-        <div className="mb-4 flex items-center gap-2 rounded-xl border border-success/30 bg-success/5 px-4 py-3 text-sm text-success">
+        <div className="flex items-center gap-2 rounded-xl bg-success/10 px-4 py-3 text-sm text-success">
           <CheckCircle2 className="size-4 shrink-0" />
           Threshold updated successfully.
         </div>
@@ -186,7 +187,7 @@ export function SetThresholdForm() {
         </div>
 
         {patientId ? (
-          <div className="space-y-1 rounded-xl border border-border bg-background px-4 py-3 text-sm sm:col-span-2" aria-live="polite">
+          <div className="space-y-1 rounded-xl bg-primary/[0.06] px-4 py-3 text-sm sm:col-span-2" aria-live="polite">
             <p className="font-medium text-text">Current effective threshold</p>
             {monitoringQuery.loading && !patientMonitoring ? (
               <p className="text-muted">Loading threshold…</p>
@@ -248,6 +249,6 @@ export function SetThresholdForm() {
           </Button>
         </div>
       </form>
-    </div>
+    </SurfaceSection>
   );
 }

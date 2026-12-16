@@ -7,7 +7,6 @@ import { useQuery } from "@apollo/client";
 import {
   Activity,
   AlertTriangle,
-  ArrowLeft,
   ArrowRight,
   CalendarDays,
   ClipboardList,
@@ -27,6 +26,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { DetailModal } from "@/components/ui/detail-modal";
 import { WorkspaceTabs } from "@/components/ui/workspace-tabs";
+import { PageHeader } from "@/components/ui/page-header";
 import { PatientPcqAssignment } from "@/components/consultant/pcq/PatientPcqAssignment";
 import { PatientCarePlanRegistry } from "@/components/consultant/patients/PatientCarePlanRegistry";
 import { PatientProgrammeContinuityPanel } from "@/components/consultant/programmes/PatientProgrammeContinuityPanel";
@@ -172,6 +172,25 @@ function SnapshotMetric({
   );
 }
 
+function recommendationDestination(recommendation: WorkspaceRecommendation) {
+  const action = (recommendation.action ?? "").trim().toUpperCase();
+  const source = (recommendation.sourceType ?? "").trim().toLowerCase();
+
+  if (["SET_THRESHOLD", "ACKNOWLEDGE_ALERTS", "REVIEW_MONITORING", "MESSAGE_PATIENT"].includes(action)) return "monitoring";
+  if (["REVIEW_LABS", "REVIEW_LAB_RESULTS"].includes(action)) return "labs";
+  if (["REVIEW_CARE_PLAN", "CREATE_CARE_PLAN"].includes(action)) return "care";
+  if (["COMPLETE_PCQ", "REVIEW_QUESTIONNAIRE"].includes(action)) return "questionnaires";
+  if (action.includes("APPOINTMENT")) return "appointments";
+
+  if (["monitoring", "glucosereading", "alert"].includes(source)) return "monitoring";
+  if (["lab", "labresult", "laborder"].includes(source)) return "labs";
+  if (["care_plan", "careplanaction", "patientcareplanaction"].includes(source)) return "care";
+  if (source === "appointment") return "appointments";
+  if (source === "pcqresponse") return "questionnaires";
+  if (source === "encounter") return "encounters";
+  return null;
+}
+
 // ─── Overview tab ────────────────────────────────────────
 
 function OverviewTab({
@@ -216,7 +235,7 @@ function OverviewTab({
           <User className="size-4 text-primary" />
           Patient profile
         </h3>
-        <dl className="grid gap-4 border border-border p-4 sm:grid-cols-2 lg:grid-cols-3">
+        <dl className="grid gap-5 rounded-2xl bg-white p-5 sm:grid-cols-2 lg:grid-cols-3">
           <OverviewField label="Email" value={patient.email} />
           <OverviewField label="Phone" value={patient.phone} />
           <OverviewField
@@ -245,7 +264,7 @@ function OverviewTab({
           />
         </dl>
         {patient.allergies || patient.currentMedications ? (
-          <dl className="grid gap-4 border border-border p-4 sm:grid-cols-2">
+          <dl className="grid gap-5 rounded-2xl bg-white p-5 sm:grid-cols-2">
             {patient.allergies ? (
               <OverviewField label="Allergies" value={patient.allergies} />
             ) : null}
@@ -259,7 +278,7 @@ function OverviewTab({
         ) : null}
         {patient.baselineWeight != null ||
         patient.baselineBpSystolic != null ? (
-          <dl className="grid gap-4 border border-border p-4 sm:grid-cols-3">
+          <dl className="grid gap-5 rounded-2xl bg-white p-5 sm:grid-cols-3">
             <OverviewField
               label="Baseline weight"
               value={
@@ -287,7 +306,7 @@ function OverviewTab({
           <Activity className="size-4 text-primary" />
           Clinical snapshot
         </h3>
-        <dl className="grid gap-4 border border-border p-4 sm:grid-cols-2 lg:grid-cols-4">
+        <dl className="grid gap-5 rounded-2xl bg-white p-5 sm:grid-cols-2 lg:grid-cols-4">
           <div className="min-w-0 space-y-1">
             <dt className="text-xs text-muted">Latest glucose</dt>
             <dd className="flex flex-wrap items-baseline gap-2 text-xl font-semibold tabular-nums text-ink">
@@ -350,10 +369,10 @@ function OverviewTab({
           <button
             type="button"
             className={cn(
-              "flex items-center gap-3 border p-4 text-left transition-colors hover:bg-primary/5",
+              "flex items-center gap-3 rounded-2xl bg-white p-4 text-left transition-colors hover:bg-primary/[0.04]",
               openAlerts.length > 0
-                ? "border-warning/40 bg-warning/5"
-                : "border-border",
+                ? "ring-1 ring-warning/25"
+                : "",
             )}
             onClick={() => onNavigate("monitoring")}
           >
@@ -374,7 +393,7 @@ function OverviewTab({
           {/* Active care plans */}
           <button
             type="button"
-            className="flex items-center gap-3 border border-border p-4 text-left transition-colors hover:bg-primary/5"
+            className="flex items-center gap-3 rounded-2xl bg-white p-4 text-left transition-colors hover:bg-primary/[0.04]"
             onClick={() => onNavigate("care")}
           >
             <ClipboardList className="size-5 shrink-0 text-primary" />
@@ -389,7 +408,7 @@ function OverviewTab({
           {/* Next appointment */}
           <button
             type="button"
-            className="flex items-center gap-3 border border-border p-4 text-left transition-colors hover:bg-primary/5"
+            className="flex items-center gap-3 rounded-2xl bg-white p-4 text-left transition-colors hover:bg-primary/[0.04]"
             onClick={() => onNavigate("appointments")}
           >
             <CalendarDays className="size-5 shrink-0 text-primary" />
@@ -416,7 +435,7 @@ function OverviewTab({
           {/* Last encounter */}
           <button
             type="button"
-            className="flex items-center gap-3 border border-border p-4 text-left transition-colors hover:bg-primary/5"
+            className="flex items-center gap-3 rounded-2xl bg-white p-4 text-left transition-colors hover:bg-primary/[0.04]"
             onClick={() => onNavigate("encounters")}
           >
             <Stethoscope className="size-5 shrink-0 text-primary" />
@@ -455,10 +474,11 @@ function OverviewTab({
           <div className="space-y-2">
             {ws.recommendations.map((rec) => {
               const c = severityClasses(rec.severity);
+              const destination = recommendationDestination(rec);
               return (
                 <div
                   key={`${rec.code}-${rec.sourceId ?? ""}`}
-                  className={cn("border px-4 py-3", c.wrap)}
+                  className={cn("rounded-xl px-4 py-3", c.wrap)}
                 >
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <p className="flex items-center gap-2 text-sm font-semibold text-text">
@@ -472,20 +492,11 @@ function OverviewTab({
                       {rec.description}
                     </p>
                   ) : null}
-                  {rec.action ? (
+                  {rec.action && destination ? (
                     <button
                       type="button"
                       className="mt-2 flex items-center gap-1 text-xs font-medium text-primary hover:underline"
-                      onClick={() => {
-                        if (rec.sourceType === "monitoring")
-                          onNavigate("monitoring");
-                        else if (rec.sourceType === "care_plan")
-                          onNavigate("care");
-                        else if (rec.sourceType === "appointment")
-                          onNavigate("appointments");
-                        else if (rec.sourceType === "lab")
-                          onNavigate("labs");
-                      }}
+                      onClick={() => onNavigate(destination)}
                     >
                       {titleCase(rec.action)}
                       <ArrowRight className="size-3" />
@@ -534,12 +545,12 @@ export function ConsultantPatientWorkspaceView({
   if (loading && !ws) {
     return (
       <div className="space-y-4">
-        <div className="h-28 animate-pulse rounded-xl bg-border/40" />
+          <div className="h-28 animate-pulse rounded-2xl bg-white" />
         <div className="grid gap-4 xl:grid-cols-2">
           {Array.from({ length: 4 }).map((_, i) => (
             <div
               key={i}
-              className="h-48 animate-pulse rounded-xl bg-border/40"
+              className="h-48 animate-pulse rounded-2xl bg-white"
             />
           ))}
         </div>
@@ -549,7 +560,7 @@ export function ConsultantPatientWorkspaceView({
 
   if (error || !ws) {
     return (
-      <div className="rounded-xl border border-danger/30 bg-danger/5 px-5 py-6 text-sm text-danger">
+      <div className="rounded-2xl bg-danger/5 px-5 py-6 text-sm text-danger">
         {error
           ? mapWorkspaceError(error)
           : "This patient workspace is unavailable."}
@@ -574,23 +585,13 @@ export function ConsultantPatientWorkspaceView({
   return (
     <div className="min-w-0 space-y-4">
       {/* Header */}
-      <header className="flex flex-wrap items-start justify-between gap-4 border-b border-border pb-4">
-        <div className="min-w-0 flex-1 basis-48 space-y-2">
-          <Button
-            href="/consultant/patients"
-            variant="ghost"
-            size="sm"
-            className="h-auto p-0 text-xs text-muted"
-          >
-            <ArrowLeft className="size-3.5" />
-            Patients
-          </Button>
-          <h1 className="break-words text-xl font-semibold text-ink">
-            {patient.fullName ?? patient.email ?? "Patient"}
-          </h1>
-          <div className="flex flex-wrap items-center gap-2 text-sm text-muted">
+      <PageHeader
+        title={patient.fullName ?? patient.email ?? "Patient"}
+        breadcrumbs={[{ label: "Patients", href: "/consultant/patients" }, { label: patient.fullName ?? patient.email ?? "Patient" }]}
+        description={(
+          <span className="flex flex-wrap items-center gap-2">
             {patient.diabetesType ? (
-              <span className="rounded-full bg-primary/8 px-2 py-0.5 font-medium text-primary">
+              <span className="rounded-full bg-primary/10 px-2.5 py-1 text-xs font-semibold text-primary">
                 {formatDiabetesType(patient.diabetesType)}
               </span>
             ) : null}
@@ -599,9 +600,10 @@ export function ConsultantPatientWorkspaceView({
                 ? "Profile complete"
                 : titleCase(patient.onboardingStatus) || "Pending setup"}
             </Badge>
-          </div>
-        </div>
-        <div className="flex flex-wrap gap-2">
+          </span>
+        )}
+        actions={(
+          <>
           {conversation ? (
             <Button
               href={`/consultant/messages/${conversation.id}`}
@@ -619,8 +621,9 @@ export function ConsultantPatientWorkspaceView({
             <Stethoscope className="size-4" />
             Start consultation
           </Button>
-        </div>
-      </header>
+          </>
+        )}
+      />
 
       <WorkspaceTabs
         id="patient-workspace"

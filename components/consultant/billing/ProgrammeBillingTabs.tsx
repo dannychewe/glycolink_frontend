@@ -50,7 +50,7 @@ export function ProgrammeBillingTabs({
   return (
     <nav
       aria-label="Programme billing"
-      className="overflow-x-auto border-b border-border"
+      className="overflow-x-auto rounded-xl bg-slate-100 p-1"
     >
       <div className="flex min-w-max items-center gap-1">
         {visibleTabs.map((tab) => {
@@ -60,7 +60,7 @@ export function ProgrammeBillingTabs({
               key={tab.key}
               href={tab.href}
               aria-current={selected ? "page" : undefined}
-              className={`inline-flex min-h-11 items-center border-b-2 px-4 text-sm font-medium transition-colors ${selected ? "border-primary text-primary" : "border-transparent text-muted hover:border-border hover:text-text"}`}
+              className={`inline-flex min-h-10 items-center rounded-lg px-4 text-sm font-medium transition-colors ${selected ? "bg-white font-semibold text-primary" : "text-slate-600 hover:bg-white/70 hover:text-slate-900"}`}
             >
               {tab.label}
             </Link>

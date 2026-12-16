@@ -779,6 +779,8 @@ export type ProgrammeInvoice = {
   programmeEnrolmentId: UUID;
   billingAccountId: UUID;
   payer: ProgrammePayer;
+  programmeName: string;
+  patientName?: string | null;
   invoiceNumber: string;
   currency: string;
   billingPeriodStart: DateString;
@@ -1337,6 +1339,8 @@ export const PROGRAMME_INVOICE_FIELDS = gql`
       currency
       active
     }
+    programmeName
+    patientName
     invoiceNumber
     currency
     billingPeriodStart
@@ -2305,6 +2309,7 @@ export const PROGRAMME_INVOICES_QUERY = gql`
     $enrolmentId: UUID
     $payerId: UUID
     $status: String
+    $search: String
     $page: Int
     $limit: Int
   ) {
@@ -2313,6 +2318,7 @@ export const PROGRAMME_INVOICES_QUERY = gql`
       enrolmentId: $enrolmentId
       payerId: $payerId
       status: $status
+      search: $search
       page: $page
       limit: $limit
     ) {
@@ -2340,6 +2346,9 @@ export const PROGRAMME_PAYMENT_INTENT_QUERY = gql`
     programmePaymentIntent(paymentId: $paymentId) {
       id
       programmeInvoiceId
+      programmeInvoiceNumber
+      programmePayerName
+      programmePatientName
       purpose
       amount
       currency
@@ -2371,6 +2380,9 @@ export const PROGRAMME_PAYMENT_INTENTS_QUERY = gql`
     ) {
       id
       programmeInvoiceId
+      programmeInvoiceNumber
+      programmePayerName
+      programmePatientName
       purpose
       amount
       currency
@@ -2379,6 +2391,49 @@ export const PROGRAMME_PAYMENT_INTENTS_QUERY = gql`
       failureReason
       expiresAt
       confirmedAt
+    }
+  }
+`;
+
+export const PROGRAMME_PAYMENT_INTENTS_PAGE_QUERY = gql`
+  query ProgrammePaymentIntentsPage(
+    $programmeId: UUID
+    $enrolmentId: UUID
+    $payerId: UUID
+    $invoiceId: UUID
+    $status: String
+    $search: String
+    $page: Int
+    $limit: Int
+  ) {
+    programmePaymentIntentsPage(
+      programmeId: $programmeId
+      enrolmentId: $enrolmentId
+      payerId: $payerId
+      invoiceId: $invoiceId
+      status: $status
+      search: $search
+      page: $page
+      limit: $limit
+    ) {
+      items {
+        id
+        programmeInvoiceId
+        programmeInvoiceNumber
+        programmePayerName
+        programmePatientName
+        purpose
+        amount
+        currency
+        method
+        status
+        failureReason
+        expiresAt
+        confirmedAt
+      }
+      total
+      page
+      limit
     }
   }
 `;
@@ -2395,6 +2450,59 @@ export const PROGRAMME_PRICES_QUERY = gql`
 export const PROGRAMME_PAYERS_QUERY = gql`
   query ProgrammePayers($organizationId: UUID, $search: String, $active: Boolean) {
     programmePayers(organizationId: $organizationId, search: $search, active: $active) {
+      id
+      organizationId
+      payerType
+      displayName
+      patientId
+      payerOrganizationId
+      billingContactName
+      billingContactEmail
+      mobileMoneyPhone
+      currency
+      active
+    }
+  }
+`;
+
+export const PROGRAMME_PAYERS_PAGE_QUERY = gql`
+  query ProgrammePayersPage(
+    $organizationId: UUID
+    $search: String
+    $active: Boolean
+    $page: Int
+    $limit: Int
+  ) {
+    programmePayersPage(
+      organizationId: $organizationId
+      search: $search
+      active: $active
+      page: $page
+      limit: $limit
+    ) {
+      items {
+        id
+        organizationId
+        payerType
+        displayName
+        patientId
+        payerOrganizationId
+        billingContactName
+        billingContactEmail
+        mobileMoneyPhone
+        currency
+        active
+      }
+      total
+      page
+      limit
+    }
+  }
+`;
+
+export const PROGRAMME_PAYER_QUERY = gql`
+  query ProgrammePayer($payerId: UUID!) {
+    programmePayer(payerId: $payerId) {
       id
       organizationId
       payerType

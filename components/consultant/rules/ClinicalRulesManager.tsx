@@ -2,7 +2,7 @@
 
 import { FormEvent, useState } from "react";
 import { useMutation, useQuery } from "@apollo/client";
-import { AlertCircle, CheckCircle, Pencil, Plus, SlidersHorizontal, X } from "lucide-react";
+import { Pencil, Plus, SlidersHorizontal, X } from "lucide-react";
 import {
   CONSULTANT_CLINICAL_RULES_QUERY,
   UPSERT_CONSULTANT_CLINICAL_RULE_MUTATION,
@@ -18,7 +18,11 @@ import {
 } from "@/lib/consultant/clinical-rules-graphql";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { PageHeader } from "@/components/ui/page-header";
+import { DetailModal } from "@/components/ui/detail-modal";
+import { EmptyState } from "@/components/ui/empty-state";
+import { InlineNotice } from "@/components/ui/inline-notice";
+import { SurfaceSection } from "@/components/ui/surface-section";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
@@ -141,8 +145,8 @@ function RuleForm({
   const triggerHelp = RULE_TRIGGER_OPTIONS.find((t) => t.value === form.trigger)?.help;
 
   return (
-    <form onSubmit={(e) => void handleSubmit(e)} className="space-y-4 rounded-xl border border-border bg-background p-4">
-      {error ? <p className="text-sm text-danger">{error}</p> : null}
+    <form onSubmit={(e) => void handleSubmit(e)} className="space-y-4">
+      {error ? <InlineNotice tone="error">{error}</InlineNotice> : null}
 
       <div className="grid gap-4 sm:grid-cols-2">
         <div className="space-y-1.5">
@@ -208,7 +212,7 @@ function RuleForm({
         Active
       </label>
 
-      <div className="flex gap-2">
+      <div className="flex justify-end gap-2 pt-2">
         <Button type="submit" variant="primary" size="sm" disabled={loading}>
           {loading ? "Saving…" : editingId ? "Save changes" : "Create rule"}
         </Button>
@@ -229,6 +233,7 @@ export function ClinicalRulesManager() {
   );
 
   const rules = data?.consultantClinicalRules ?? [];
+  const editingRule = editingId ? rules.find((rule) => rule.id === editingId) : null;
 
   function handleSaved(msg: string) {
     setCreating(false);
@@ -238,46 +243,28 @@ export function ClinicalRulesManager() {
 
   return (
     <div className="space-y-5">
-      <header className="flex flex-col gap-4 rounded-xl border border-border bg-surface px-6 py-6 lg:flex-row lg:items-center lg:justify-between">
-        <div className="space-y-1.5">
-          <p className="flex items-center gap-2 text-sm font-medium uppercase tracking-[0.16em] text-primary">
-            <SlidersHorizontal className="size-4" /> Clinical Rules
-          </p>
-          <h1 className="text-2xl font-semibold text-text">Recommendation overrides</h1>
-          <p className="max-w-2xl text-sm text-muted">
-            Customize the wording and severity of workspace recommendations by trigger, diabetes type, and condition.
-            Matching rules override the default backend recommendation.
-          </p>
-        </div>
-        {!creating ? (
+      <PageHeader
+        title="Clinical rules"
+        description="Manage recommendation wording and severity by trigger, diabetes type, and condition. Matching rules override the default recommendation."
+        actions={!creating ? (
           <Button variant="primary" onClick={() => { setCreating(true); setEditingId(null); }}>
             <Plus className="size-4" /> New rule
           </Button>
-        ) : null}
-      </header>
+        ) : undefined}
+      />
 
       {alert ? (
-        <div className={cn(
-          "flex items-start gap-2.5 rounded-xl border px-3.5 py-3 text-sm",
-          alert.type === "error" ? "border-danger/30 bg-danger/5 text-danger" : "border-success/30 bg-success/5 text-success",
-        )}>
-          {alert.type === "error" ? <AlertCircle className="mt-0.5 size-4 shrink-0" /> : <CheckCircle className="mt-0.5 size-4 shrink-0" />}
-          <p className="flex-1">{alert.message}</p>
-          <button type="button" onClick={() => setAlert(null)} className="shrink-0 opacity-60 hover:opacity-100"><X className="size-4" /></button>
-        </div>
+        <InlineNotice tone={alert.type === "error" ? "error" : "success"} action={<button type="button" onClick={() => setAlert(null)} className="shrink-0 opacity-70 hover:opacity-100" aria-label="Dismiss"><X className="size-4" /></button>}>{alert.message}</InlineNotice>
       ) : null}
 
-      {creating ? (
-        <Card>
-          <CardHeader className="pb-4"><CardTitle>New rule</CardTitle></CardHeader>
-          <CardContent>
-            <RuleForm initial={blankForm()} editingId={null} onCancel={() => setCreating(false)} onSaved={handleSaved} />
-          </CardContent>
-        </Card>
+      {creating || editingRule ? (
+        <DetailModal title={creating ? "New clinical rule" : "Edit clinical rule"} onClose={() => { setCreating(false); setEditingId(null); }}>
+          <RuleForm initial={editingRule ? ruleToForm(editingRule) : blankForm()} editingId={editingRule?.id ?? null} onCancel={() => { setCreating(false); setEditingId(null); }} onSaved={handleSaved} />
+        </DetailModal>
       ) : null}
 
       {error ? (
-        <div className="rounded-xl border border-warning/30 bg-warning/5 px-4 py-3 text-sm text-warning">Unable to load clinical rules.</div>
+        <InlineNotice tone="warning">Unable to load clinical rules.</InlineNotice>
       ) : null}
 
       {loading && rules.length === 0 ? (
@@ -285,27 +272,12 @@ export function ClinicalRulesManager() {
       ) : null}
 
       {!loading && rules.length === 0 && !creating && !error ? (
-        <div className="flex flex-col items-center gap-3 rounded-lg border border-dashed border-border bg-surface px-6 py-12 text-center">
-          <SlidersHorizontal className="size-8 text-muted/40" />
-          <div className="space-y-1">
-            <p className="text-sm font-medium text-text">No custom rules yet</p>
-            <p className="text-xs text-muted">Default backend recommendations apply until you add an override.</p>
-          </div>
-          <Button variant="primary" size="sm" onClick={() => setCreating(true)}><Plus className="size-4" /> New rule</Button>
-        </div>
+        <SurfaceSection><EmptyState icon={SlidersHorizontal} title="No custom rules yet" description="Default recommendations apply until you add an override." action={<Button variant="primary" size="sm" onClick={() => setCreating(true)}><Plus className="size-4" /> New rule</Button>} /></SurfaceSection>
       ) : null}
 
       <div className="space-y-3">
         {rules.map((rule) => (
-          editingId === rule.id ? (
-            <Card key={rule.id}>
-              <CardHeader className="pb-4"><CardTitle>Edit rule</CardTitle></CardHeader>
-              <CardContent>
-                <RuleForm initial={ruleToForm(rule)} editingId={rule.id} onCancel={() => setEditingId(null)} onSaved={handleSaved} />
-              </CardContent>
-            </Card>
-          ) : (
-            <div key={rule.id} className={cn("rounded-xl border bg-surface px-5 py-4", !rule.active && "opacity-60")}>
+            <SurfaceSection key={rule.id} className={cn("px-5 py-4", !rule.active && "opacity-60")}>
               <div className="flex flex-wrap items-start justify-between gap-3">
                 <div className="min-w-0 space-y-1.5">
                   <div className="flex flex-wrap items-center gap-2">
@@ -327,8 +299,7 @@ export function ClinicalRulesManager() {
                   <Pencil className="size-4" /> Edit
                 </Button>
               </div>
-            </div>
-          )
+            </SurfaceSection>
         ))}
       </div>
     </div>

@@ -48,6 +48,7 @@ const config: Config = {
         info: "rgb(var(--color-info-rgb) / <alpha-value>)",
         ink: "rgb(var(--color-ink-rgb) / <alpha-value>)",
         background: "rgb(var(--color-background-rgb) / <alpha-value>)",
+        workspace: "var(--color-workspace)",
         surface: "rgb(var(--color-surface-rgb) / <alpha-value>)",
         text: "rgb(var(--color-text-primary-rgb) / <alpha-value>)",
         muted: "rgb(var(--color-text-muted-rgb) / <alpha-value>)",

@@ -167,7 +167,7 @@ function CancelModal({
         onSubmit={(event) => void handleSubmit(event)}
         className="space-y-4"
       >
-        <div className="border border-border p-3 text-sm">
+        <div className="rounded-xl bg-background p-3 text-sm">
           <p className="font-medium text-ink">
             {formatDateTime(appointment.startsAt)}
           </p>
@@ -212,7 +212,7 @@ function AppointmentRow({
   const upcoming = isUpcoming(appointment);
 
   return (
-    <div className="flex flex-wrap items-start justify-between gap-4 border-b border-border py-4">
+    <div className="flex flex-wrap items-start justify-between gap-4 border-b border-border/60 py-4 last:border-b-0">
       <div className="min-w-0 flex-1 basis-64 space-y-2">
         <div className="flex flex-wrap items-center gap-3">
           <span className="flex items-center gap-1.5 text-sm font-semibold text-ink">
@@ -260,7 +260,7 @@ function AppointmentRow({
           </p>
         ) : null}
         {appointment.followUpStatus === "REQUESTED" ? (
-          <div className="mt-3 space-y-3 rounded-xl border border-primary/20 bg-primary/5 p-3">
+          <div className="mt-3 space-y-3 rounded-xl bg-primary/[0.06] p-3">
             <div>
               <p className="text-sm font-semibold text-text">Patient requested a follow-up</p>
               <p className="mt-1 text-xs text-muted">Approving lets both of you rejoin this appointment.</p>
@@ -343,7 +343,7 @@ export function PatientAppointmentsTab({
 
   return (
     <div className="min-w-0 space-y-4">
-      <header className="flex flex-wrap items-center justify-between gap-3 border-b border-border pb-3">
+      <header className="flex flex-wrap items-center justify-between gap-3 pb-2">
         <h2 className="flex items-center gap-2 text-base font-semibold text-text">
           <CalendarDays className="size-4 text-primary" />
           Appointments

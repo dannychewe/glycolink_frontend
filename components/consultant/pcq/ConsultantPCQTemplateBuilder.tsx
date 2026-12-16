@@ -19,6 +19,8 @@ import {
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { PageHeader } from "@/components/ui/page-header";
+import { DetailModal } from "@/components/ui/detail-modal";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
@@ -62,6 +64,7 @@ type PCQTemplate = {
   name: string;
   consultationType: string;
   status: string;
+  isBaseline: boolean;
   specialtyId: string | null;
   isGlobal: boolean;
   versions: PCQTemplateVersion[];
@@ -316,7 +319,7 @@ function QuestionCard({
       </div>
 
       {editing && !readOnly ? (
-        <div className="border-t border-border px-5 py-4">
+        <DetailModal title="Edit baseline question" subtitle="Update the question text, response type, and order." onClose={() => setEditing(false)} className="sm:max-w-2xl">
           <form onSubmit={(e) => void handleUpdate(e)} className="space-y-3">
             <div className="space-y-2">
               <Label htmlFor={`qt-${question.id}`} className="text-xs">Question text</Label>
@@ -375,7 +378,7 @@ function QuestionCard({
                 />
               </div>
             ) : null}
-            <div className="flex gap-2">
+            <div className="flex justify-end gap-2 pt-2">
               <Button type="submit" size="sm" disabled={updating}>
                 {updating ? "Saving…" : "Save"}
               </Button>
@@ -384,7 +387,7 @@ function QuestionCard({
               </Button>
             </div>
           </form>
-        </div>
+        </DetailModal>
       ) : null}
     </div>
   );
@@ -529,7 +532,7 @@ export function ConsultantPCQTemplateBuilder({ templateId }: Readonly<{ template
   const [deleteTemplate, { loading: deletingTemplate }] = useMutation(DELETE_PCQ_TEMPLATE_MUTATION);
 
   const template = data?.pcqTemplate;
-  const readOnly = template?.isGlobal ?? false;
+  const readOnly = template?.isBaseline ?? false;
   const versions = template?.versions ?? [];
   const currentVersion = versions.find((v) => v.isCurrent) ?? versions[0] ?? null;
   const displayVersion = versions.find((v) => v.id === selectedVersionId) ?? currentVersion;
@@ -611,19 +614,11 @@ export function ConsultantPCQTemplateBuilder({ templateId }: Readonly<{ template
 
   return (
     <div className="space-y-6">
-      <Button href="/consultant/pcq" variant="ghost" size="sm" className="-ml-2">
-        <ArrowLeft className="size-4" /> Back to PCQ Templates
-      </Button>
-
-      {/* ── Header ── */}
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
-        <div className="space-y-1">
-          <p className="text-sm font-medium uppercase tracking-[0.16em] text-primary">
-            Consultant Workspace · PCQ Templates
-          </p>
-          <h1 className="text-3xl font-semibold text-text sm:text-4xl">{template.name}</h1>
-        </div>
-        {!readOnly ? (
+      <PageHeader
+        breadcrumbs={[{ label: "Baseline templates", href: "/consultant/pcq" }, { label: template.name }]}
+        eyebrow={template.isBaseline ? "Baseline template" : "Supplemental template"}
+        title={template.name}
+        actions={!readOnly ? (
           <div className="flex flex-wrap items-center gap-2">
             <Button
               type="button"
@@ -663,8 +658,8 @@ export function ConsultantPCQTemplateBuilder({ templateId }: Readonly<{ template
               </button>
             )}
           </div>
-        ) : null}
-      </div>
+        ) : undefined}
+      />
 
       <InlineAlert alert={alert} onDismiss={() => setAlert(null)} />
 
@@ -672,7 +667,7 @@ export function ConsultantPCQTemplateBuilder({ templateId }: Readonly<{ template
         <div className="flex items-start gap-2.5 rounded-xl border border-primary/30 bg-primary/5 px-4 py-3 text-sm text-text">
           <Globe className="mt-0.5 size-4 shrink-0 text-primary" />
           <p>
-            This is the global baseline questionnaire. It is read-only here — use{" "}
+            This is the shared baseline questionnaire. It is read-only here — use{" "}
             <span className="font-semibold">Suggest Question</span> to propose changes for admin review.
           </p>
         </div>

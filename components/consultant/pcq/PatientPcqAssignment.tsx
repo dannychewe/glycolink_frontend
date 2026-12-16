@@ -14,6 +14,7 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { PCQResponseDetail } from "@/components/consultant/pcq/PCQResponseDetail";
 import { cn } from "@/lib/utils/cn";
+import { SearchableSelector } from "@/components/ui/searchable-selector";
 
 type AlertState = { type: "success" | "error"; message: string } | null;
 
@@ -157,24 +158,8 @@ export function PatientPcqAssignment({
         ) : null}
 
         <form onSubmit={(e) => void handleSubmit(e)} className="space-y-4">
-          <div className="space-y-2">
-            <Label htmlFor="assign-template">
-              Template <span className="text-danger">*</span>
-            </Label>
-            <select
-              id="assign-template"
-              className={selectClass}
-              value={templateId}
-              onChange={(e) => setTemplateId(e.target.value)}
-              disabled={loading}
-            >
-              <option value="">— Select an active template —</option>
-              {assignable.map((t) => (
-                <option key={t.id} value={t.id}>
-                  {t.name} ({t.consultationType.replace(/_/g, " ")})
-                </option>
-              ))}
-            </select>
+          <div>
+            <SearchableSelector id="assign-template" label="Template" value={templateId} options={assignable.map((template) => ({ value: template.id, label: template.name, description: template.consultationType.replace(/_/g, " ") }))} placeholder="Search active templates" disabled={loading} onChange={setTemplateId} />
             {!loading && assignable.length === 0 ? (
               <p className="text-xs text-muted">
                 No active supplemental templates with a published version yet.

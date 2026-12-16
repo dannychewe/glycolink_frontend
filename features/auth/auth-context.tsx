@@ -431,12 +431,9 @@ export function AuthProvider({ children }: Readonly<{ children: React.ReactNode 
 
   const login = useCallback(
     async ({ email, password }: { email: string; password: string }) => {
-      // Start every credential attempt from an empty client session so a prior
-      // account cannot influence the login request or the resulting cache.
-      clearCachedCredentials();
-      resetSessionState();
-      await client.clearStore();
-
+      // The login request is explicitly unauthenticated. Keep the current
+      // session until credentials succeed, then replace only this window's
+      // credentials and Apollo cache.
       const result = await client.mutate<{
         login: {
           token: string;
@@ -454,6 +451,10 @@ export function AuthProvider({ children }: Readonly<{ children: React.ReactNode 
       if (!payload) {
         throw new Error("Login response was empty.");
       }
+
+      clearCachedCredentials();
+      resetSessionState();
+      await client.clearStore();
 
       setStoredTokens({
         token: payload.token,

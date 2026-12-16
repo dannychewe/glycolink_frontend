@@ -144,7 +144,7 @@ function ReviewModal({
             <p className="text-xs font-semibold uppercase tracking-wider text-muted">
               Results
             </p>
-            <ul className="divide-y divide-border border border-border">
+            <ul className="divide-y divide-border/70 rounded-2xl bg-white px-4">
               {allResults.map((r) => (
                 <li
                   key={r.id}
@@ -188,7 +188,7 @@ function ReviewModal({
             placeholder="Clinical interpretation of results..."
             disabled={loading}
             rows={3}
-            className="flex w-full rounded-xl border border-border bg-surface px-3 py-2 text-sm text-text shadow-soft outline-none transition placeholder:text-muted focus:border-primary focus:ring-2 focus:ring-primary/20"
+            className="flex w-full rounded-xl border border-border bg-surface px-3 py-2 text-sm text-text outline-none transition placeholder:text-muted focus:border-primary focus:ring-2 focus:ring-primary/20"
             required
           />
         </div>
@@ -218,7 +218,7 @@ function LabOrderCard({
     }).length;
 
   return (
-    <div className="border border-border">
+    <div className="overflow-hidden rounded-2xl bg-white">
       <button
         type="button"
         className="flex w-full items-start gap-3 p-4 text-left transition-colors hover:bg-primary/5"
@@ -281,7 +281,7 @@ function LabOrderCard({
                 ) : null}
               </div>
               {test.results.length > 0 ? (
-                <ul className="divide-y divide-border border border-border">
+                <ul className="divide-y divide-border/70 rounded-xl bg-background">
                   {test.results.map((result) => (
                     <li
                       key={result.id}
@@ -324,7 +324,7 @@ function LabOrderCard({
                 Review notes
               </p>
               {order.reviewNotes.map((note) => (
-                <div key={note.id} className="border border-border p-3">
+                <div key={note.id} className="rounded-xl bg-background p-3">
                   <p className="whitespace-pre-wrap break-words text-sm text-text">
                     {note.note}
                   </p>
@@ -384,7 +384,7 @@ export function PatientLabsTab({
 
   return (
     <div className="min-w-0 space-y-4">
-      <header className="flex flex-wrap items-center justify-between gap-3 border-b border-border pb-3">
+      <header className="flex flex-wrap items-center justify-between gap-3 pb-2">
         <h2 className="flex items-center gap-2 text-base font-semibold text-text">
           <FlaskConical className="size-4 text-primary" />
           Labs

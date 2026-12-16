@@ -294,7 +294,7 @@ export function ProgrammePricingPanel({
           ) : currentPrices.length ? (
             <div className="grid gap-3 sm:grid-cols-2">
               {currentPrices.map((price) => (
-                <article key={price.id} className="rounded-2xl border border-border bg-surface p-5">
+                <article key={price.id} className="rounded-2xl bg-white p-5">
                   <div className="flex items-start justify-between gap-4">
                     <div>
                       <div className="flex flex-wrap items-center gap-2">
@@ -357,7 +357,7 @@ export function ProgrammePricingPanel({
                 <span aria-hidden="true">{showHistory ? "−" : "+"}</span>
               </button>
               {showHistory ? (
-                <div className="mt-3 divide-y divide-border rounded-xl border border-border">
+                <div className="mt-3 divide-y divide-border/70 rounded-xl bg-background">
                   {priceHistory.map((price) => (
                     <div key={price.id} className="flex flex-wrap items-center justify-between gap-3 px-4 py-3">
                       <div>
@@ -565,7 +565,7 @@ export function ProgrammePricingPanel({
           aria-modal="true"
           aria-labelledby="deactivate-price-title"
         >
-          <div className="w-full max-w-md rounded-2xl border border-border bg-white p-6 text-text shadow-subtle">
+          <div className="w-full max-w-md rounded-2xl border border-border bg-white p-6 text-text">
             <h2 id="deactivate-price-title" className="text-lg font-semibold">
               Deactivate price?
             </h2>

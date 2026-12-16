@@ -6,8 +6,6 @@ import { useMutation, useQuery } from "@apollo/client";
 import {
   AlertCircle,
   CheckCircle,
-  ChevronLeft,
-  ChevronRight,
   RefreshCw,
   Search,
   Send,
@@ -26,9 +24,14 @@ import { Button } from "@/components/ui/button";
 import { DetailModal } from "@/components/ui/detail-modal";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { EmptyState } from "@/components/ui/empty-state";
+import { InlineNotice } from "@/components/ui/inline-notice";
+import { PageHeader } from "@/components/ui/page-header";
+import { PageToolbar } from "@/components/ui/page-toolbar";
+import { PaginationControls } from "@/components/ui/pagination-controls";
 import { Select } from "@/components/ui/select";
+import { SurfaceSection } from "@/components/ui/surface-section";
 import { Textarea } from "@/components/ui/textarea";
-import { WorkspaceTabs } from "@/components/ui/workspace-tabs";
 import { cn } from "@/lib/utils/cn";
 import { getGraphQLErrorMessage } from "@/lib/auth/session";
 
@@ -291,8 +294,8 @@ function ClientRow({ client }: { client: ConsultantClient }) {
   }
 
   return (
-    <li className="space-y-4 border-b border-border px-4 py-4 last:border-b-0 sm:px-5">
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
+    <li className="space-y-4 border-b border-border/70 px-2 py-5 last:border-b-0 transition-colors hover:bg-primary/[0.02] sm:px-3">
+      <div className="grid gap-4 lg:grid-cols-[minmax(14rem,1.2fr)_minmax(15rem,1fr)_auto] lg:items-center">
         <div className="min-w-0">
           {invited ? (
             <p className="break-words font-semibold text-ink">{name}</p>
@@ -302,7 +305,7 @@ function ClientRow({ client }: { client: ConsultantClient }) {
           {client.email ? <p className="mt-1 break-words text-xs text-muted">{client.email}</p> : null}
           {client.phone ? <p className="mt-1 text-xs text-muted">{client.phone}</p> : null}
         </div>
-        <div className="flex shrink-0 flex-wrap items-center gap-2">
+        <div className="flex shrink-0 flex-wrap items-center gap-2 lg:justify-end">
           <Badge className="rounded-md px-2 tracking-normal" variant={invited ? "warning" : client.profileComplete ? "success" : "secondary"}>
             {client.inviteStatus === "INVITED" ? "Invite pending" : client.inviteStatus === "REJECTED" ? "Invite declined" : client.profileComplete ? "Complete" : "Pending setup"}
           </Badge>
@@ -319,7 +322,7 @@ function ClientRow({ client }: { client: ConsultantClient }) {
           )}
         </div>
       </div>
-      <dl className="grid grid-cols-2 gap-3 text-xs sm:max-w-md">
+      <dl className="grid grid-cols-2 gap-x-6 gap-y-3 text-xs sm:max-w-2xl sm:grid-cols-4 lg:pl-1">
         <div><dt className="text-muted">Diabetes type</dt><dd className="mt-1 text-text">{formatDiabetesType(client.diabetesType)}</dd></div>
         <div><dt className="text-muted">Next appointment</dt><dd className="mt-1 tabular-nums text-text">{formatDate(client.nextAppointmentAt)}</dd></div>
         <div><dt className="text-muted">Last appointment</dt><dd className="mt-1 tabular-nums text-text">{formatDate(client.lastAppointmentAt)}</dd></div>
@@ -360,7 +363,6 @@ export function GraphqlClientsList() {
   const pageResult = query.data?.consultantClientsPage;
   const clients = pageResult?.items ?? [];
   const visible = clients.slice(0, pageSize);
-  const hasMore = clients.length > pageSize;
   const total = pageResult?.total ?? 0;
   const pageCount = Math.max(1, Math.ceil(total / pageSize));
   const tabs: { key: PatientFilter; label: string }[] = [
@@ -371,153 +373,101 @@ export function GraphqlClientsList() {
   ];
 
   return (
-    <div className="min-w-0 space-y-4">
-      <header className="flex flex-wrap items-center justify-between gap-3 border-b border-border pb-4">
-        <h1 className="text-xl font-semibold text-ink">Patients</h1>
-        <div className="flex gap-2">
-          <Button
-            type="button"
-            size="sm"
-            variant="ghost"
-            disabled={query.loading}
-            title="Refresh patients"
-            aria-label="Refresh patients"
-            onClick={() => void query.refetch()}
-          >
-            <RefreshCw className="size-4" />
-          </Button>
-          <Button type="button" size="sm" onClick={() => setShowInvite(true)}>
-            <UserPlus className="size-4" />
-            Invite patient
-          </Button>
-        </div>
-      </header>
-      <WorkspaceTabs
-        id="patients-list"
-        label="Patient filters"
-        value={filter}
-        onChange={(value) => {
-          setFilter(value);
-          setPage(0);
-        }}
-        tabs={tabs}
+    <div className="min-w-0 space-y-6">
+      <PageHeader
+        title="Patients"
+        description="Search your patient roster and open a workspace to review their care."
+        actions={(
+          <>
+            <Button type="button" size="sm" variant="secondary" disabled={query.loading} onClick={() => void query.refetch()}>
+              <RefreshCw className="size-4" aria-hidden="true" />Refresh
+            </Button>
+            <Button type="button" size="sm" onClick={() => setShowInvite(true)}>
+              <UserPlus className="size-4" aria-hidden="true" />Invite patient
+            </Button>
+          </>
+        )}
       />
-      <div className="flex flex-wrap items-center gap-3">
-        <div className="relative min-w-48 flex-1">
-          <Search className="pointer-events-none absolute left-3 top-3.5 size-4 text-muted" />
-          <Input
-            type="search"
-            aria-label="Search patients"
-            placeholder="Search name, email, or phone"
-            value={search}
-            onChange={(event) => setSearch(event.target.value)}
-            className="pl-9"
-          />
+
+      <SurfaceSection className="space-y-5 p-4 sm:p-6">
+        <div className="flex gap-1 overflow-x-auto rounded-xl bg-slate-100 p-1" role="tablist" aria-label="Patient filters">
+          {tabs.map((tab, index) => (
+            <button
+              key={tab.key}
+              id={`patients-list-tab-${tab.key}`}
+              type="button"
+              role="tab"
+              aria-selected={filter === tab.key}
+              aria-controls={`patients-list-panel-${tab.key}`}
+              tabIndex={filter === tab.key ? 0 : -1}
+              onClick={() => { setFilter(tab.key); setPage(0); }}
+              onKeyDown={(event) => {
+                let next = index;
+                if (event.key === "ArrowRight") next = (index + 1) % tabs.length;
+                else if (event.key === "ArrowLeft") next = (index - 1 + tabs.length) % tabs.length;
+                else if (event.key === "Home") next = 0;
+                else if (event.key === "End") next = tabs.length - 1;
+                else return;
+                event.preventDefault();
+                setFilter(tabs[next].key);
+                setPage(0);
+                (event.currentTarget.parentElement?.children[next] as HTMLButtonElement | undefined)?.focus();
+              }}
+              className={filter === tab.key
+                ? "flex shrink-0 items-center rounded-lg bg-white px-3.5 py-2 text-sm font-semibold text-primary"
+                : "flex shrink-0 items-center rounded-lg px-3.5 py-2 text-sm font-medium text-slate-600 transition-colors hover:bg-white/70 hover:text-slate-900"}
+            >
+              {tab.label}
+            </button>
+          ))}
         </div>
-        <Select
-          aria-label="Sort patients"
-          className="w-full sm:w-48"
-          value={sort}
-          onChange={(event) => {
-            setSort(event.target.value);
-            setPage(0);
-          }}
-          options={[
-            { value: "name", label: "Name: A to Z" },
-            { value: "next", label: "Next appointment" },
-          ]}
+
+        <PageToolbar
+          search={(
+            <div className="relative min-w-48">
+              <Search className="pointer-events-none absolute left-3 top-3.5 size-4 text-muted" aria-hidden="true" />
+              <Input type="search" aria-label="Search patients" placeholder="Search name, email, or phone" value={search} onChange={(event) => setSearch(event.target.value)} className="bg-white pl-9" />
+            </div>
+          )}
+          filters={(
+            <Select aria-label="Sort patients" className="w-full bg-white sm:w-48" value={sort} onChange={(event) => { setSort(event.target.value); setPage(0); }} options={[
+              { value: "name", label: "Name: A to Z" }, { value: "next", label: "Next appointment" },
+            ]} />
+          )}
+          actions={query.data ? <span className="whitespace-nowrap text-sm text-muted">{total} {total === 1 ? "patient" : "patients"}</span> : null}
         />
-      </div>
-      {tabs.map((tab) => (
-        <section
-          key={tab.key}
-          role="tabpanel"
-          id={`patients-list-panel-${tab.key}`}
-          aria-labelledby={`patients-list-tab-${tab.key}`}
-          hidden={filter !== tab.key}
-          aria-busy={query.loading}
-        >
-          {filter === tab.key ? (
-            <>
-              {query.error ? (
-                <div className="space-y-3 border-y border-border py-8 text-center">
-                  <p role="alert" className="text-sm text-danger">
-                    {getGraphQLErrorMessage(query.error, "We couldn’t load patients. Please try again.")}
-                  </p>
-                  <Button
-                    type="button"
-                    size="sm"
-                    variant="secondary"
-                    onClick={() => void query.refetch()}
-                  >
-                    <RefreshCw className="size-4" />
-                    Retry
-                  </Button>
-                </div>
-              ) : query.loading && !query.data ? (
-                <div className="space-y-3 py-6" aria-label="Loading patients">
-                  {[0, 1, 2, 3].map((row) => (
-                    <div
-                      key={row}
-                      className="h-16 animate-pulse bg-border/30"
-                    />
-                  ))}
-                </div>
-              ) : !visible.length ? (
-                <p className="border-y border-border py-12 text-center text-sm text-muted">
-                  {search || filter !== "all"
-                    ? "No patients match these filters."
-                    : "No patients yet. Invite a patient to get started."}
-                </p>
-              ) : (
-                <div role="region" aria-label="Patients" className="border-y border-border bg-surface">
-                  <ul aria-label="Patients matching the selected filters">
-                    {visible.map((client) => <ClientRow key={client.patientId} client={client} />)}
-                  </ul>
-                </div>
-              )}
-              {!query.error && query.data ? (
-                <footer className="flex flex-wrap items-center justify-between gap-3 py-3">
-                  <p className="text-xs text-muted">
-                    {total
-                      ? `${page * pageSize + 1}-${page * pageSize + visible.length} of ${total} patients`
-                      : "0 patients"}
-                  </p>
-                  {pageCount > 1 ? (
-                    <div className="flex items-center gap-3">
-                      <Button
-                        type="button"
-                        size="sm"
-                        variant="ghost"
-                        title="Previous page"
-                        aria-label="Previous page"
-                        disabled={page === 0}
-                        onClick={() => setPage((value) => Math.max(0, value - 1))}
-                      >
-                        <ChevronLeft className="size-4" />
-                      </Button>
-                      <span className="text-xs tabular-nums text-muted">
-                        Page {page + 1} of {pageCount}
-                      </span>
-                      <Button
-                        type="button"
-                        size="sm"
-                        variant="ghost"
-                        title="Next page"
-                        aria-label="Next page"
-                        disabled={!hasMore}
-                        onClick={() => setPage((value) => value + 1)}
-                      >
-                        <ChevronRight className="size-4" />
-                      </Button>
-                    </div>
-                  ) : null}
-                </footer>
-              ) : null}
-            </>
-          ) : null}
-        </section>
-      ))}
+
+        {query.error && !query.data ? (
+          <EmptyState icon={UserPlus} title="Patients unavailable" description={getGraphQLErrorMessage(query.error, "We couldn’t load patients. Please try again.")} action={<Button type="button" size="sm" variant="secondary" disabled={query.loading} onClick={() => void query.refetch()}>Try again</Button>} />
+        ) : null}
+        {query.error && query.data ? (
+          <InlineNotice tone="warning" action={<Button type="button" size="sm" variant="secondary" disabled={query.loading} onClick={() => void query.refetch()}>Retry</Button>}>Showing the last loaded patients. Refresh failed.</InlineNotice>
+        ) : null}
+        {query.loading && !query.data ? (
+          <div className="space-y-3" aria-label="Loading patients">{[0, 1, 2, 3].map((row) => <div key={row} className="h-16 animate-pulse rounded-lg bg-slate-100" />)}</div>
+        ) : null}
+        {!query.error && query.data && !visible.length ? (
+          <EmptyState
+            icon={UserPlus}
+            title={search || filter !== "all" ? "No patients match these filters" : "No patients yet"}
+            description={search || filter !== "all" ? "Try another search or filter to find a patient." : "Invite a patient to start coordinating their care."}
+            action={!search && filter === "all" ? <Button type="button" size="sm" onClick={() => setShowInvite(true)}><UserPlus className="size-4" aria-hidden="true" />Invite patient</Button> : null}
+          />
+        ) : null}
+        {visible.length > 0 ? (
+          <section role="tabpanel" id={`patients-list-panel-${filter}`} aria-labelledby={`patients-list-tab-${filter}`} aria-busy={query.loading} className="min-w-0">
+            <ul aria-label="Patients matching the selected filters" className="divide-y divide-border/70">
+              {visible.map((client) => <ClientRow key={client.patientId} client={client} />)}
+            </ul>
+          </section>
+        ) : null}
+        {query.data && visible.length > 0 ? (
+          <div className="flex flex-col gap-3 border-t border-border/70 pt-4 sm:flex-row sm:items-center sm:justify-between">
+            <p className="text-sm text-muted">Showing <span className="font-medium tabular-nums text-ink">{page * pageSize + 1}–{page * pageSize + visible.length}</span> of <span className="font-medium tabular-nums text-ink">{total}</span></p>
+            {pageCount > 1 ? <PaginationControls page={page + 1} pageCount={pageCount} onPageChange={(nextPage) => setPage(nextPage - 1)} /> : null}
+          </div>
+        ) : null}
+      </SurfaceSection>
       {showInvite ? <InviteModal onClose={() => setShowInvite(false)} /> : null}
     </div>
   );

@@ -142,8 +142,8 @@ function ThreadRow({
       href={href}
       aria-current={isSelected ? "page" : undefined}
       className={cn(
-        "flex w-full items-center gap-3 border-b border-border px-4 py-3.5 text-left transition",
-        isSelected ? "bg-primary/8 border-l-2 border-l-primary" : "hover:bg-background",
+        "flex w-full items-center gap-3 border-b border-border/60 px-4 py-3.5 text-left transition-colors",
+        isSelected ? "bg-primary/[0.06] border-l-2 border-l-primary" : "hover:bg-primary/[0.025]",
         hasUnread && !isSelected ? "border-l-2 border-l-primary/40" : "",
       )}
     >
@@ -190,10 +190,10 @@ function MessageBubble({ message }: { message: Message }) {
   return (
     <div className={cn("flex", fromPatient ? "justify-start" : "justify-end")}>
       <div className={cn(
-        "max-w-[75%] rounded-lg px-4 py-2.5 space-y-1",
+        "max-w-[75%] space-y-1 rounded-2xl px-4 py-2.5",
         fromPatient
-          ? "rounded-tl-sm bg-surface border border-border"
-          : "rounded-tr-sm bg-primary text-white",
+          ? "rounded-tl-md bg-white"
+          : "rounded-tr-md bg-primary text-white",
       )}>
         {message.body ? (
           <p className={cn("text-sm leading-5 whitespace-pre-wrap", fromPatient ? "text-text" : "text-white")}>
@@ -384,7 +384,7 @@ function ConversationView({
   return (
     <div className="flex h-full flex-col">
       {/* Header */}
-      <div className="flex items-center gap-3 border-b border-border bg-surface px-4 py-3">
+      <div className="flex items-center gap-3 border-b border-border/60 bg-white px-4 py-3">
         <button
           type="button"
           onClick={onBack}
@@ -394,10 +394,13 @@ function ConversationView({
           <ChevronLeft className="size-5" />
         </button>
 
-        <div className="flex-1 min-w-0">
-          <p className="truncate text-sm font-semibold text-text">
+        <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-primary/10 text-sm font-semibold text-primary" aria-hidden="true">
+          {(thread.patientName ?? "Patient").split(/\s+/).slice(0, 2).map((part) => part[0]).join("").toUpperCase() || "P"}
+        </span>
+        <div className="min-w-0 flex-1">
+          <h1 className="truncate text-sm font-semibold text-text">
             {thread.patientName ?? `Patient ${thread.patientId.slice(0, 8)}…`}
-          </p>
+          </h1>
           <div className="flex items-center gap-2">
             <Badge variant={statusVariant(thread.status)}>{thread.status}</Badge>
             {thread.encounterId ? (
@@ -488,7 +491,7 @@ function ConversationView({
       </div>
 
       {/* Messages */}
-      <div className="flex-1 overflow-y-auto px-4 py-4 space-y-3">
+      <div className="flex-1 space-y-3 overflow-y-auto bg-background/70 px-4 py-4">
         {actionError ? (
           <div role="alert" className="flex items-center justify-between gap-3 rounded-lg border border-danger/30 bg-danger/5 px-3 py-2 text-sm text-danger">
             <span>{actionError}</span>
@@ -530,7 +533,7 @@ function ConversationView({
 
       {/* Compose */}
       {isClosed ? (
-        <div className="border-t border-border bg-background px-4 py-3 text-center text-sm text-muted">
+        <div className="bg-white px-4 py-3 text-center text-sm text-muted">
           This conversation is closed.{" "}
           <button
             type="button"
@@ -543,7 +546,7 @@ function ConversationView({
           to send messages.
         </div>
       ) : isArchived ? (
-        <div className="border-t border-border bg-background px-4 py-3 text-center text-sm text-muted">
+        <div className="bg-white px-4 py-3 text-center text-sm text-muted">
           This conversation is archived.{" "}
           <button
             type="button"
@@ -558,14 +561,14 @@ function ConversationView({
       ) : (
         <form
           onSubmit={(e) => void handleSend(e)}
-          className="border-t border-border bg-surface px-4 py-3 space-y-2"
+          className="space-y-2 bg-white px-4 py-3"
         >
           {attachments.length > 0 ? (
             <div className="flex flex-wrap gap-1.5">
               {attachments.map((file, i) => (
                 <span
                   key={`${file.name}-${i}`}
-                  className="inline-flex max-w-full items-center gap-1.5 rounded-lg border border-border bg-background px-2 py-1 text-xs text-text"
+                  className="inline-flex max-w-full items-center gap-1.5 rounded-lg bg-background px-2 py-1 text-xs text-text"
                 >
                   <Paperclip className="size-3 shrink-0 text-muted" />
                   <span className="truncate">{file.name}</span>
@@ -606,7 +609,7 @@ function ConversationView({
                 onClick={() => fileInputRef.current?.click()}
                 title="Attach files"
                 aria-label="Attach files"
-                className="inline-flex size-9 items-center justify-center rounded-xl border border-border bg-background text-muted transition hover:text-text hover:bg-surface"
+                className="inline-flex size-9 items-center justify-center rounded-xl bg-background text-muted transition hover:text-text hover:bg-primary/10"
               >
                 <Paperclip className="size-4" />
               </button>
@@ -958,10 +961,10 @@ function ThreadSidebar({ selectedId }: { selectedId?: string }) {
 
   return (
     <aside className={cn(
-      "flex w-full min-w-0 flex-col border-r border-border bg-surface sm:w-[22rem] sm:flex-shrink-0 lg:w-[24rem]",
+      "flex w-full min-w-0 flex-col border-r border-border/60 bg-white sm:w-[22rem] sm:flex-shrink-0 lg:w-[24rem]",
       selectedId ? "hidden sm:flex" : "flex",
     )}>
-      <div className="border-b border-border px-5 pb-4 pt-5">
+      <div className="px-5 pb-4 pt-5">
         <div className="mb-4 flex items-center justify-between">
           <h1 className="text-xl font-semibold text-text">Patient messages</h1>
           {unreadCount > 0 ? <Badge variant="primary">{unreadCount} unread</Badge> : null}
@@ -976,15 +979,15 @@ function ThreadSidebar({ selectedId }: { selectedId?: string }) {
             className="h-10 rounded-full pl-9"
           />
         </label>
-        <div className="mt-3 flex gap-2 overflow-x-auto pb-0.5">
+        <div className="mt-3 flex gap-1 overflow-x-auto rounded-xl bg-slate-100 p-1">
           {(["all", "unread", "archived", "closed"] as FilterTab[]).map((tab) => (
             <button
               key={tab}
               type="button"
               onClick={() => { setActiveTab(tab); setPage(0); }}
               className={cn(
-                "shrink-0 rounded-full border px-3 py-1.5 text-xs font-medium capitalize transition",
-                activeTab === tab ? "border-primary bg-primary/10 text-primary" : "border-border text-muted hover:bg-background hover:text-text",
+                "shrink-0 rounded-lg px-3 py-1.5 text-xs font-medium capitalize transition-colors",
+                activeTab === tab ? "bg-white font-semibold text-primary" : "text-slate-600 hover:bg-white/70 hover:text-slate-900",
               )}
             >
               {tab}{tab === "unread" && unreadCount ? ` ${unreadCount}` : ""}
@@ -1001,8 +1004,8 @@ function ThreadSidebar({ selectedId }: { selectedId?: string }) {
 
       <div className="min-h-0 flex-1 overflow-y-auto">
         {loading && threads.length === 0 ? (
-          <div className="space-y-px p-4">
-            {Array.from({ length: 6 }).map((_, index) => <div key={index} className="h-[4.5rem] animate-pulse rounded-lg bg-border/40" />)}
+          <div className="space-y-1 p-3">
+            {Array.from({ length: 6 }).map((_, index) => <div key={index} className="h-[4.5rem] animate-pulse rounded-xl bg-slate-100" />)}
           </div>
         ) : error ? (
           <div className="px-5 py-8 text-center">
@@ -1029,7 +1032,7 @@ function ThreadSidebar({ selectedId }: { selectedId?: string }) {
           ))
         )}
       </div>
-      <div className="flex items-center justify-between border-t border-border px-4 py-2 text-xs text-muted">
+      <div className="flex items-center justify-between border-t border-border/60 px-4 py-2 text-xs text-muted">
         <span>Page {page + 1}</span>
         <div className="flex gap-2">
           <button type="button" disabled={page === 0 || loading} onClick={() => setPage((value) => Math.max(0, value - 1))} className="rounded-md px-2 py-1 hover:bg-background disabled:opacity-40">Previous</button>
@@ -1042,7 +1045,7 @@ function ThreadSidebar({ selectedId }: { selectedId?: string }) {
 
 export function GraphqlInbox() {
   return (
-    <div className="flex h-full min-h-0 w-full overflow-hidden bg-surface">
+    <div className="flex h-full min-h-0 w-full overflow-hidden bg-background">
       <ThreadSidebar />
       <section className="hidden min-w-0 flex-1 items-center justify-center bg-background sm:flex">
         <div className="max-w-sm px-6 text-center">
@@ -1072,7 +1075,7 @@ export function GraphqlConversationPage({ conversationId }: { conversationId: st
   }, [refreshInbox, threadQuery.refetch]);
 
   return (
-    <div className="flex h-full min-h-0 w-full overflow-hidden bg-surface">
+    <div className="flex h-full min-h-0 w-full overflow-hidden bg-background">
       <ThreadSidebar selectedId={conversationId} />
       <section className={cn("min-w-0 flex-1", "flex flex-col", "sm:flex")}>
         {threadQuery.loading && !threadQuery.data ? (

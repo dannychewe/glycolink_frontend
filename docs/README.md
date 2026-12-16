@@ -19,6 +19,7 @@ These documents are produced and maintained before and during screen redesign. T
 | 05 | [Screen Redesign Framework](./05-screen-redesign-framework.md) | The repeatable 12-section methodology every screen redesign follows. |
 | 06 | [Frontend Design System Architecture](./06-frontend-design-system-architecture.md) | Reusable frontend foundation — folder structure, token layer, component APIs, layouts, roadmap. |
 | 07 | [Frontend Implementation Rules](./07-frontend-implementation-rules.md) | Practical rules for forms, backend choices, UUID selection, page separation, details pages, and modals. |
+| 08 | [Consultant UI Component Kit](./consultant-ui-component-kit.md) | Current consultant workspace visual rules, shared components, and page composition patterns. |
 
 ## How the documents relate
 
@@ -52,5 +53,6 @@ These documents are produced and maintained before and during screen redesign. T
 | Screen Redesign Framework | 1.0 | ✅ Complete |
 | Frontend Design System Architecture | 1.0 | ✅ Complete (palette: teal/flat; charts: Recharts) |
 | Frontend Implementation Rules | 1.0 | ✅ Complete |
+| Consultant UI Component Kit | 1.0 | 🟡 In progress |
 | Screen redesign specs | — | 🟡 Monitoring spec drafted (not yet built) |
-| Design system build | — | ⬜ Not started (next: Phase 0 — token layer) |
+| Design system build | — | 🟡 Shared consultant shell and component primitives in progress |

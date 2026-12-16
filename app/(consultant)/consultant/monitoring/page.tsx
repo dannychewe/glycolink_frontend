@@ -7,8 +7,8 @@ export default function ConsultantMonitoringPage() {
   return (
     <Container className="space-y-6 py-2">
       <PageHeader
-        title="Monitoring operations"
-        description="Track missed monitoring, adherence, and programme work generated from expected readings."
+        title="Monitoring"
+        description="Track patient adherence, review missed readings, and manage monitoring follow-ups."
       />
 
       <ProgrammeAccessSummary />

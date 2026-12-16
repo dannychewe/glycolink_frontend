@@ -35,6 +35,58 @@ export const PENDING_LAB_REVIEWS_QUERY = gql`
   }
 `;
 
+export const PENDING_LAB_REVIEWS_PAGE_QUERY = gql`
+  query ConsultantPendingLabReviewsPage($page: Int, $limit: Int, $search: String) {
+    pendingLabReviewsPage(page: $page, limit: $limit, search: $search) {
+      items {
+        patientName
+        labOrder {
+          id
+          status
+          orderedAt
+          encounterId
+          patientId
+          tests { id testName priority }
+        }
+        results { testId testName result { flag criticalFlags { id severity acknowledgedAt } } }
+      }
+      total
+      page
+      limit
+    }
+  }
+`;
+
+export const LAB_ORDER_DETAIL_QUERY = gql`
+  query ConsultantLabOrderDetail($labOrderId: UUID!) {
+    labOrderDetail(labOrderId: $labOrderId) {
+      id
+      status
+      orderedAt
+      patientId
+      patientName
+      encounterId
+      tests {
+        id
+        testName
+        priority
+        results {
+          id
+          valueText
+          valueNumeric
+          unit
+          referenceRange
+          flag
+          resultedAt
+          attachments { id originalName fileUrl }
+          criticalFlags { id severity notifiedProviderAt acknowledgedAt acknowledgedByUserId }
+        }
+      }
+      reviewNotes { id note createdAt providerId }
+    }
+  }
+`;
+
 export const LAB_ORDERS_BY_ENCOUNTER_QUERY = gql`
   query ConsultantLabOrdersByEncounter($encounterId: UUID!) {
     labOrdersByEncounter(encounterId: $encounterId) {
@@ -114,6 +166,20 @@ export const CLOSE_LAB_ORDER_MUTATION = gql`
       labOrder {
         id
         status
+      }
+    }
+  }
+`;
+
+export const ACKNOWLEDGE_CRITICAL_RESULT_FLAG_MUTATION = gql`
+  mutation ConsultantAcknowledgeCriticalResultFlag($flagId: UUID!) {
+    acknowledgeCriticalResultFlag(flagId: $flagId) {
+      flag {
+        id
+        severity
+        notifiedProviderAt
+        acknowledgedAt
+        acknowledgedByUserId
       }
     }
   }

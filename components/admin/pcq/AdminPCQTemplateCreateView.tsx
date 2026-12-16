@@ -46,6 +46,7 @@ export function AdminPCQTemplateCreateView() {
     name: "",
     consultationType: DEFAULT_CONSULTATION_TYPE,
     specialtyId: "",
+    isBaseline: false,
   });
 
   const { data: specialtiesData, loading: specialtiesLoading } = useQuery<{ specialties: Specialty[] }>(
@@ -65,6 +66,7 @@ export function AdminPCQTemplateCreateView() {
           name: form.name,
           consultationType: form.consultationType,
           specialtyId: form.specialtyId || undefined,
+          isBaseline: form.isBaseline,
         },
         refetchQueries: [ADMIN_PCQ_TEMPLATES_QUERY],
       });
@@ -130,6 +132,10 @@ export function AdminPCQTemplateCreateView() {
                 ))}
               </select>
             </div>
+            <label className="flex items-start gap-2 text-sm text-text">
+              <input type="checkbox" checked={form.isBaseline} onChange={(event) => setForm((current) => ({ ...current, isBaseline: event.target.checked, specialtyId: event.target.checked ? "" : current.specialtyId }))} />
+              <span><span className="font-medium">Shared baseline questionnaire</span><span className="mt-0.5 block text-xs text-muted">Consultants can review it and suggest changes; only admins can edit it.</span></span>
+            </label>
 
             <div className="space-y-2">
               <Label htmlFor="specialty">
@@ -141,7 +147,7 @@ export function AdminPCQTemplateCreateView() {
                 className={selectClass}
                 value={form.specialtyId}
                 onChange={(event) => setForm((c) => ({ ...c, specialtyId: event.target.value }))}
-                disabled={specialtiesLoading}
+                disabled={form.isBaseline || specialtiesLoading}
               >
                 <option value="">— Global (no specialty) —</option>
                 {specialties.map((s) => (

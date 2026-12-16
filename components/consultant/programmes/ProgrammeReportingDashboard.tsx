@@ -5,10 +5,9 @@ import { useQuery } from "@apollo/client";
 import { AlertTriangle, BarChart3, CheckCircle2, ClipboardList, LineChart, Users } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Panel, PanelBody, PanelEmpty, PanelHeader, PanelList, PanelTitle, StatTile } from "@/components/ui/panel";
 import { SearchableSelector } from "@/components/ui/searchable-selector";
+import { Panel, PanelBody, PanelEmpty, PanelHeader, PanelList, PanelTitle, StatTile } from "@/components/ui/panel";
 import {
   CONSULTANT_CARE_PROGRAMMES_QUERY,
   CLINIC_RESPONSE_PERFORMANCE_SUMMARY_QUERY,
@@ -68,6 +67,7 @@ export function ProgrammeReportingDashboard() {
   const [startDate, setStartDate] = useState("");
   const [endDate, setEndDate] = useState("");
   const [granularity, setGranularity] = useState("weekly");
+  const dateRangeError = Boolean(startDate && endDate && endDate < startDate);
 
   const variables = {
     programmeId: programmeId || undefined,
@@ -89,18 +89,22 @@ export function ProgrammeReportingDashboard() {
   });
   const workQueueQuery = useQuery<WorkQueueData>(CLINIC_WORK_QUEUE_REPORTING_SUMMARY_QUERY, {
     variables,
+    skip: !programmeId || dateRangeError,
     fetchPolicy: "cache-and-network",
   });
   const responseQuery = useQuery<ResponseData>(CLINIC_RESPONSE_PERFORMANCE_SUMMARY_QUERY, {
     variables,
+    skip: !programmeId || dateRangeError,
     fetchPolicy: "cache-and-network",
   });
   const trendsQuery = useQuery<TrendsData>(OPERATIONAL_TREND_SERIES_QUERY, {
     variables: { ...variables, granularity },
+    skip: !programmeId || dateRangeError,
     fetchPolicy: "cache-and-network",
   });
   const comparisonQuery = useQuery<ComparisonData>(PROGRAMME_COMPARISON_QUERY, {
     variables: { startDate: startDate || undefined, endDate: endDate || undefined, timezoneName: "Africa/Lusaka" },
+    skip: dateRangeError,
     fetchPolicy: "cache-and-network",
   });
 
@@ -116,14 +120,17 @@ export function ProgrammeReportingDashboard() {
     description: programme.code,
     badge: programme.status,
   }));
-  const loading = workQueueQuery.loading || responseQuery.loading || trendsQuery.loading || comparisonQuery.loading;
-  const error = workQueueQuery.error || responseQuery.error || trendsQuery.error || comparisonQuery.error || adherenceQuery.error;
+  const loading = programmesQuery.loading || adherenceQuery.loading || workQueueQuery.loading || responseQuery.loading || trendsQuery.loading || comparisonQuery.loading;
+  const error = programmesQuery.error || workQueueQuery.error || responseQuery.error || trendsQuery.error || comparisonQuery.error || adherenceQuery.error;
 
   function refresh() {
-    void adherenceQuery.refetch();
-    void workQueueQuery.refetch();
-    void responseQuery.refetch();
-    void trendsQuery.refetch();
+    void programmesQuery.refetch();
+    if (programmeId && !dateRangeError) {
+      void adherenceQuery.refetch();
+      void workQueueQuery.refetch();
+      void responseQuery.refetch();
+      void trendsQuery.refetch();
+    }
     void comparisonQuery.refetch();
   }
 
@@ -138,54 +145,50 @@ export function ProgrammeReportingDashboard() {
         </PanelHeader>
         <PanelBody>
           <div className="grid gap-3 md:grid-cols-4">
-            <div className="space-y-1.5">
-              <SearchableSelector
-                id="report-programme"
-                label="Programme"
-                value={programmeId}
-                options={programmeOptions}
-                placeholder="Search programme"
-                emptyLabel={programmesQuery.loading ? "Loading programmes..." : "No programmes found"}
-                disabled={programmesQuery.loading}
-                onChange={setProgrammeId}
-              />
-            </div>
+            <SearchableSelector id="report-programme" label="Programme" value={programmeId} options={programmeOptions} placeholder={programmesQuery.loading ? "Loading programmes…" : "Select a programme"} disabled={programmesQuery.loading} onChange={setProgrammeId} />
             <div className="space-y-1.5">
               <Label htmlFor="report-start">Start date</Label>
-              <Input id="report-start" type="date" value={startDate} onChange={(event) => setStartDate(event.target.value)} />
+              <input id="report-start" type="date" value={startDate} max={endDate || undefined} onChange={(event) => setStartDate(event.target.value)} className="h-10 w-full rounded-md border border-border bg-background px-3 text-sm text-text" />
             </div>
             <div className="space-y-1.5">
               <Label htmlFor="report-end">End date</Label>
-              <Input id="report-end" type="date" value={endDate} onChange={(event) => setEndDate(event.target.value)} />
+              <input id="report-end" type="date" value={endDate} min={startDate || undefined} onChange={(event) => setEndDate(event.target.value)} className="h-10 w-full rounded-md border border-border bg-background px-3 text-sm text-text" />
             </div>
             <div className="space-y-1.5">
               <Label htmlFor="report-granularity">Trend buckets</Label>
-              <Input id="report-granularity" value={granularity} onChange={(event) => setGranularity(event.target.value)} placeholder="daily, weekly, monthly" />
+              <select id="report-granularity" value={granularity} onChange={(event) => setGranularity(event.target.value)} className="h-10 w-full rounded-md border border-border bg-background px-3 text-sm text-text">
+                <option value="daily">Daily</option><option value="weekly">Weekly</option><option value="monthly">Monthly</option>
+              </select>
             </div>
           </div>
           {selectedProgramme ? <p className="mt-3 text-xs text-muted">Selected: {selectedProgramme.name}</p> : null}
         </PanelBody>
       </Panel>
 
+      {dateRangeError ? <p role="alert" className="text-sm text-danger">End date must be on or after the start date.</p> : null}
+      {programmesQuery.error ? <p role="alert" className="text-sm text-danger">Programmes could not be loaded. Use Refresh to try again.</p> : null}
+
       {error ? (
         <Panel>
           <PanelBody className="flex items-center gap-3 text-warning">
             <AlertTriangle className="size-5" />
-            <p className="text-sm">Some reporting data could not be loaded. Check role permissions and programme scope.</p>
+            <p className="text-sm">Some report data could not be loaded. Use Refresh to try again.</p>
           </PanelBody>
         </Panel>
       ) : null}
 
-      {loading && !alerts ? <div className="h-48 animate-pulse rounded-lg bg-border/40" /> : null}
+      {!programmeId ? <Panel><PanelEmpty>Select a programme to view its adherence, work queue, response, and trend reports.</PanelEmpty></Panel> : null}
 
-      <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
+      {programmeId && loading && !alerts ? <div className="h-48 animate-pulse rounded-lg bg-border/40" /> : null}
+
+      {programmeId ? <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
         <StatTile label="Adherence" value={percent(adherence?.adherenceRate)} sublabel={`${adherence?.satisfiedWindows ?? 0}/${adherence?.totalExpectedWindows ?? 0} windows satisfied`} icon={LineChart} tone={(adherence?.openMonitoringGaps ?? 0) > 0 ? "warning" : "success"} />
         <StatTile label="Open Alerts" value={alerts?.totalActiveAlerts ?? 0} sublabel={`${alerts?.unassignedActiveAlerts ?? 0} unassigned`} icon={AlertTriangle} tone={(alerts?.overdueActiveAlerts ?? 0) > 0 ? "danger" : "neutral"} />
         <StatTile label="First Review" value={minutes(response?.medianTimeToFirstReviewMinutes)} sublabel={`${response?.alertsWithoutReviewTarget ?? 0} without target`} icon={ClipboardList} tone="primary" />
         <StatTile label="Escalations" value={response?.escalationCount ?? 0} sublabel={`${response?.reopenedAlertCount ?? 0} reopened`} icon={AlertTriangle} tone={(response?.escalationCount ?? 0) > 0 ? "warning" : "neutral"} />
-      </div>
+      </div> : null}
 
-      <div className="grid gap-6 xl:grid-cols-2">
+      {programmeId ? <div className="grid gap-6 xl:grid-cols-2">
         <Panel>
           <PanelHeader>
             <PanelTitle icon={Users}>Work Queue Performance</PanelTitle>
@@ -212,7 +215,7 @@ export function ProgrammeReportingDashboard() {
                   <div className="mt-2 grid gap-2 sm:grid-cols-3">
                     {jsonEntries(bucket.metrics).map(([key, value]) => (
                       <div key={key} className="rounded-lg border border-border bg-background px-3 py-2">
-                        <p className="truncate text-xs text-muted">{key}</p>
+                        <p className="truncate text-xs capitalize text-muted">{key.replaceAll("_", " ")}</p>
                         <p className="mt-1 text-sm font-semibold text-text">{String(value)}</p>
                       </div>
                     ))}
@@ -222,7 +225,7 @@ export function ProgrammeReportingDashboard() {
             </PanelList>
           )}
         </Panel>
-      </div>
+      </div> : null}
 
       <Panel>
         <PanelHeader>

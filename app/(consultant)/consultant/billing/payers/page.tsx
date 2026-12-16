@@ -1,10 +1,6 @@
-import { ProgrammeBillingDashboard } from "@/components/consultant/billing/ProgrammeBillingDashboard";
+import { ProgrammePayerManagement } from "@/components/consultant/billing/ProgrammePayerManagement";
 import { ProgrammeBillingTabs } from "@/components/consultant/billing/ProgrammeBillingTabs";
-import {
-  ProgrammeAccessSummary,
-  ProgrammePermissionGate,
-} from "@/components/consultant/programmes/ProgrammePermissionGate";
-import { ProgrammePermissionNotice } from "@/components/consultant/programmes/ProgrammePermissionNotice";
+import { ProgrammePermissionGate } from "@/components/consultant/programmes/ProgrammePermissionGate";
 import { Container } from "@/components/ui/container";
 import { PageHeader } from "@/components/ui/page-header";
 
@@ -14,17 +10,15 @@ export default function ConsultantBillingPayersPage() {
       <PageHeader
         eyebrow="Billing setup"
         title="Payers"
-        description="Browse payer records and add the people or organizations responsible for programme invoices."
+        description="Search payer records and add people or organizations responsible for programme invoices."
         breadcrumbs={[
           { label: "Programme billing", href: "/consultant/billing" },
           { label: "Payers" },
         ]}
       />
       <ProgrammeBillingTabs active="payers" />
-      <ProgrammeAccessSummary />
-      <ProgrammePermissionNotice scope="billing" />
       <ProgrammePermissionGate permissions={["billing.manage"]}>
-        <ProgrammeBillingDashboard workflow="payers" />
+        <ProgrammePayerManagement />
       </ProgrammePermissionGate>
     </Container>
   );

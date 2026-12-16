@@ -5,7 +5,6 @@ import { useRouter } from "next/navigation";
 import { useMutation, useQuery } from "@apollo/client";
 import { CheckCircle, AlertCircle, Send, ClipboardList, Plus, ChevronRight, Globe } from "lucide-react";
 import {
-  ACTIVE_PCQ_TEMPLATE_QUERY,
   ACTIVE_PCQ_TEMPLATE_VERSION_QUERY,
   CONSULTATION_TYPE_OPTIONS,
   CREATE_PCQ_TEMPLATE_MUTATION,
@@ -21,6 +20,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
 import { cn } from "@/lib/utils/cn";
+import { DetailModal } from "@/components/ui/detail-modal";
 
 function formatLabel(value: string | null | undefined) {
   if (!value) return "Unknown";
@@ -44,6 +44,7 @@ type PCQTemplate = {
   name: string;
   consultationType: string;
   status: string;
+  isBaseline: boolean;
   specialtyId: string | null;
   isGlobal: boolean;
 };
@@ -53,6 +54,7 @@ type PCQTemplateVersion = {
   versionNumber: number;
   isCurrent: boolean;
   publishedAt: string | null;
+  template: PCQTemplate;
   questions: {
     id: string;
     questionText: string;
@@ -95,19 +97,18 @@ function InlineAlert({ alert, onDismiss }: { alert: AlertState; onDismiss: () =>
 
 // ─── Active Template View ─────────────────────────────────
 
-function ActiveTemplateView({ consultationType }: { consultationType: string }) {
-  const { data: tplData, loading: tplLoading } = useQuery<{ activePcqTemplate: PCQTemplate | null }>(
-    ACTIVE_PCQ_TEMPLATE_QUERY,
-    { variables: { consultationType }, fetchPolicy: "cache-and-network" },
-  );
-  const { data: versionData, loading: versionLoading } = useQuery<{ activePcqTemplateVersion: PCQTemplateVersion | null }>(
+export function ActiveTemplateView({ consultationType }: { consultationType: string }) {
+  const { data, loading, error, refetch } = useQuery<{ activePcqTemplateVersion: PCQTemplateVersion | null }>(
     ACTIVE_PCQ_TEMPLATE_VERSION_QUERY,
     { variables: { consultationType }, fetchPolicy: "cache-and-network" },
   );
 
-  const loading = tplLoading || versionLoading;
-  const template = tplData?.activePcqTemplate;
-  const version = versionData?.activePcqTemplateVersion;
+  const version = data?.activePcqTemplateVersion;
+  const template = version?.template ?? null;
+
+  if (error) {
+    return <div role="alert" className="flex items-center justify-between gap-3 rounded-lg border border-danger/30 bg-danger/5 px-4 py-3 text-sm text-danger"><span>Could not load the baseline template.</span><Button type="button" variant="secondary" size="sm" onClick={() => void refetch()}>Retry</Button></div>;
+  }
 
   if (loading && !template) {
     return (
@@ -123,7 +124,7 @@ function ActiveTemplateView({ consultationType }: { consultationType: string }) 
     return (
       <div className="flex flex-col items-center gap-2 rounded-lg border border-dashed border-border py-10 text-center">
         <ClipboardList className="size-8 text-muted" />
-        <p className="text-sm text-muted">No active template for this consultation type.</p>
+        <p className="text-sm text-muted">No baseline template has been published for this consultation type.</p>
       </div>
     );
   }
@@ -132,7 +133,7 @@ function ActiveTemplateView({ consultationType }: { consultationType: string }) 
 
   return (
     <div className="space-y-4">
-      <div className="rounded-lg border border-border bg-surface px-5 py-4 space-y-2">
+      <div className="rounded-2xl bg-white px-5 py-4 space-y-2">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div>
             <p className="text-sm font-semibold text-text">{template.name}</p>
@@ -152,7 +153,7 @@ function ActiveTemplateView({ consultationType }: { consultationType: string }) 
           </p>
           <div className="space-y-2">
             {sortedQuestions.map((q, idx) => (
-              <div key={q.id} className="flex items-start gap-3 rounded-xl border border-border bg-surface px-4 py-3">
+              <div key={q.id} className="flex items-start gap-3 rounded-xl bg-white px-4 py-3">
                 <span className="mt-0.5 text-xs font-bold text-muted">{idx + 1}.</span>
                 <div className="flex-1">
                   <p className="text-sm font-medium text-text">{q.questionText}</p>
@@ -187,9 +188,9 @@ const BLANK_FORM = {
   optionsCsv: "",
 };
 
-function ContributionForm() {
+export function ContributionForm({ consultationType = DEFAULT_CONSULTATION_TYPE }: { consultationType?: string }) {
   const [alert, setAlert] = useState<AlertState>(null);
-  const [form, setForm] = useState(BLANK_FORM);
+  const [form, setForm] = useState({ ...BLANK_FORM, consultationType });
   const [submit, { loading }] = useMutation(SUBMIT_PCQ_QUESTION_CONTRIBUTION_MUTATION);
 
   const needsOptions = needsOptionsFor(form.questionType);
@@ -214,16 +215,16 @@ function ContributionForm() {
         refetchQueries: [MY_PCQ_QUESTION_CONTRIBUTIONS_QUERY],
       });
       setAlert({ type: "success", message: "Contribution submitted for admin review." });
-      setForm(BLANK_FORM);
+      setForm({ ...BLANK_FORM, consultationType });
     } catch (error) {
       setAlert({ type: "error", message: getGraphQLErrorMessage(error, "Failed to submit contribution. Please try again.") });
     }
   }
 
   return (
-    <div className="rounded-lg border border-border bg-surface p-6 space-y-5">
+    <div className="rounded-2xl bg-white p-6 space-y-5">
       <div className="space-y-1">
-        <p className="text-sm font-semibold text-text">Suggest a Question</p>
+        <p className="text-sm font-semibold text-text">Suggest a baseline question</p>
         <p className="text-xs text-muted">
           Submit a question for admin review. Approved questions may be added to the active template.
         </p>
@@ -313,10 +314,10 @@ const STATUS_VARIANT: Record<string, "primary" | "secondary" | "success" | "dang
   rejected: "danger",
 };
 
-function MyContributions() {
+export function MyContributions() {
   const [statusFilter, setStatusFilter] = useState<StatusTab>("all");
 
-  const { data, loading } = useQuery<{ pcqQuestionContributions: Contribution[] }>(
+  const { data, loading, error, refetch } = useQuery<{ pcqQuestionContributions: Contribution[] }>(
     MY_PCQ_QUESTION_CONTRIBUTIONS_QUERY,
     {
       variables: { status: statusFilter === "all" ? undefined : statusFilter },
@@ -328,8 +329,9 @@ function MyContributions() {
 
   return (
     <div className="space-y-4">
+      {error ? <div role="alert" className="flex items-center justify-between gap-3 rounded-lg border border-danger/30 bg-danger/5 px-4 py-3 text-sm text-danger"><span>Contribution history could not be loaded.</span><Button type="button" variant="secondary" size="sm" onClick={() => void refetch()}>Retry</Button></div> : null}
       {/* Status tabs */}
-      <div className="flex gap-1 rounded-xl bg-surface border border-border p-1 w-fit">
+      <div className="flex w-fit gap-1 rounded-xl bg-slate-100 p-1">
         {STATUS_TABS.map((tab) => (
           <button
             key={tab}
@@ -338,8 +340,8 @@ function MyContributions() {
             className={cn(
               "rounded-lg px-3 py-1.5 text-xs font-semibold capitalize transition",
               statusFilter === tab
-                ? "bg-primary text-white shadow-sm"
-                : "text-muted hover:text-text",
+                ? "bg-white text-primary"
+                : "text-slate-600 hover:bg-white/70 hover:text-slate-900",
             )}
           >
             {tab}
@@ -353,7 +355,7 @@ function MyContributions() {
             <div key={i} className="h-20 rounded-xl bg-surface animate-pulse" />
           ))}
         </div>
-      ) : contributions.length === 0 ? (
+      ) : error ? null : contributions.length === 0 ? (
         <div className="flex flex-col items-center gap-2 rounded-lg border border-dashed border-border py-10 text-center">
           <ClipboardList className="size-8 text-muted" />
           <p className="text-sm text-muted">
@@ -365,7 +367,7 @@ function MyContributions() {
       ) : (
         <div className="space-y-3">
           {contributions.map((c) => (
-            <div key={c.id} className="rounded-xl border border-border bg-surface px-4 py-3.5 space-y-2">
+            <div key={c.id} className="rounded-xl bg-white px-4 py-3.5 space-y-2">
               <div className="flex flex-wrap items-start justify-between gap-2">
                 <p className="text-sm font-medium text-text">{c.questionText}</p>
                 <Badge variant={STATUS_VARIANT[c.status] ?? "secondary"} className="capitalize shrink-0">
@@ -409,6 +411,7 @@ type TemplateListItem = {
   name: string;
   consultationType: string;
   status: string;
+  isBaseline: boolean;
   specialtyId: string | null;
   isGlobal: boolean;
   versions: { id: string; isCurrent: boolean }[];
@@ -457,8 +460,8 @@ function CreateTemplateForm({ onCreated }: { onCreated: (alert: AlertState) => v
   }
 
   return (
-    <form onSubmit={(e) => void handleSubmit(e)} className="rounded-lg border border-primary/30 bg-primary/5 p-5 space-y-4">
-      <p className="text-sm font-semibold text-text">New supplemental template</p>
+    <DetailModal title="New supplemental template" subtitle="Create a tenant-wide follow-up questionnaire." onClose={() => setOpen(false)} className="sm:max-w-xl">
+    <form onSubmit={(e) => void handleSubmit(e)} className="space-y-4">
       <div className="grid gap-3 sm:grid-cols-2">
         <div className="space-y-2">
           <Label htmlFor="tpl-name">Name <span className="text-danger">*</span></Label>
@@ -491,29 +494,29 @@ function CreateTemplateForm({ onCreated }: { onCreated: (alert: AlertState) => v
         <Button type="button" variant="secondary" onClick={() => setOpen(false)}>Cancel</Button>
       </div>
     </form>
+    </DetailModal>
   );
 }
 
 function MyTemplates() {
   const [alert, setAlert] = useState<AlertState>(null);
-  const { data, loading } = useQuery<{ pcqTemplates: TemplateListItem[] }>(
+  const { data, loading, error, refetch } = useQuery<{ pcqTemplates: TemplateListItem[] }>(
     PCQ_TEMPLATES_QUERY,
     { fetchPolicy: "cache-and-network" },
   );
 
-  const templates = data?.pcqTemplates ?? [];
+  const templates = (data?.pcqTemplates ?? []).filter((template) => !template.isBaseline);
 
   return (
     <div className="space-y-4">
       <div className="flex items-start justify-between gap-3">
-        <p className="text-sm text-muted max-w-xl">
-          Supplemental tenant-scoped questionnaires for follow-up workflows. Assign an active
-          template to an accepted patient to make it patient-visible.
-        </p>
+        <p className="text-sm text-muted max-w-xl">Shared Naje Health follow-up questionnaires, separate from the centrally managed baseline.</p>
       </div>
 
       <InlineAlert alert={alert} onDismiss={() => setAlert(null)} />
       <CreateTemplateForm onCreated={setAlert} />
+
+      {error ? <div role="alert" className="flex items-center justify-between gap-3 rounded-lg border border-danger/30 bg-danger/5 px-4 py-3 text-sm text-danger"><span>Supplemental templates could not be loaded.</span><Button type="button" variant="secondary" size="sm" onClick={() => void refetch()}>Retry</Button></div> : null}
 
       {loading && templates.length === 0 ? (
         <div className="space-y-2">
@@ -521,7 +524,7 @@ function MyTemplates() {
             <div key={i} className="h-16 rounded-xl bg-surface animate-pulse" />
           ))}
         </div>
-      ) : templates.length === 0 ? (
+      ) : error ? null : templates.length === 0 ? (
         <div className="flex flex-col items-center gap-2 rounded-lg border border-dashed border-border py-10 text-center">
           <ClipboardList className="size-8 text-muted" />
           <p className="text-sm text-muted">No templates yet. Create your first supplemental template above.</p>
@@ -533,7 +536,7 @@ function MyTemplates() {
               key={t.id}
               href={`/consultant/pcq/${t.id}`}
               variant="ghost"
-              className="flex h-auto w-full items-center gap-3 rounded-xl border border-border px-4 py-3 text-left hover:border-primary/40 hover:bg-primary/5"
+              className="flex h-auto w-full items-center gap-3 rounded-xl bg-white px-4 py-3 text-left hover:bg-primary/[0.04]"
             >
               <div className="min-w-0 flex-1">
                 <p className="truncate text-sm font-semibold text-text">{t.name}</p>
@@ -558,67 +561,31 @@ function MyTemplates() {
 
 // ─── Main Component ───────────────────────────────────────
 
-type ActiveTab = "templates" | "template" | "contribute" | "contributions";
-
 export function PCQTemplateManager() {
-  const [activeConsultationType, setActiveConsultationType] = useState<string>(DEFAULT_CONSULTATION_TYPE);
-  const [activeTab, setActiveTab] = useState<ActiveTab>("templates");
-
-  const tabs: { key: ActiveTab; label: string }[] = [
-    { key: "templates", label: "My Templates" },
-    { key: "template", label: "Active Template" },
-    { key: "contribute", label: "Suggest Question" },
-    { key: "contributions", label: "My Contributions" },
-  ];
+  const [consultationType, setConsultationType] = useState<string>(DEFAULT_CONSULTATION_TYPE);
+  const [showContribution, setShowContribution] = useState(false);
 
   return (
-    <div className="space-y-6">
-      {/* Tabs */}
-      <div className="flex gap-1 rounded-xl bg-surface border border-border p-1 w-fit">
-        {tabs.map((tab) => (
-          <button
-            key={tab.key}
-            type="button"
-            onClick={() => setActiveTab(tab.key)}
-            className={cn(
-              "rounded-lg px-4 py-2 text-sm font-semibold transition",
-              activeTab === tab.key
-                ? "bg-primary text-white shadow-sm"
-                : "text-muted hover:text-text",
-            )}
-          >
-            {tab.label}
-          </button>
-        ))}
-      </div>
-
-      {/* My Templates */}
-      {activeTab === "templates" ? <MyTemplates /> : null}
-
-      {/* Active Template */}
-      {activeTab === "template" ? (
-        <div className="space-y-4">
-          <div className="flex items-center gap-2">
-            <p className="text-sm font-medium text-text">Viewing template for:</p>
-            <select
-              className="rounded-xl border border-border bg-background px-3 py-1.5 text-sm text-text outline-none transition focus:border-primary focus:ring-2 focus:ring-primary/20"
-              value={activeConsultationType}
-              onChange={(e) => setActiveConsultationType(e.target.value)}
-            >
-              {CONSULTATION_TYPE_OPTIONS.map((o) => (
-                <option key={o.value} value={o.value}>{o.label}</option>
-              ))}
-            </select>
-          </div>
-          <ActiveTemplateView consultationType={activeConsultationType} />
+    <div className="space-y-5">
+      <div className="flex flex-wrap items-end justify-between gap-3">
+        <div className="space-y-2">
+          <Label htmlFor="baseline-consultation-type">Consultation type</Label>
+          <select id="baseline-consultation-type" className="h-10 rounded-lg border border-border bg-background px-3 text-sm text-text" value={consultationType} onChange={(event) => setConsultationType(event.target.value)}>
+            {CONSULTATION_TYPE_OPTIONS.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
+          </select>
         </div>
-      ) : null}
-
-      {/* Contribute */}
-      {activeTab === "contribute" ? <ContributionForm /> : null}
-
-      {/* My Contributions */}
-      {activeTab === "contributions" ? <MyContributions /> : null}
+        <div className="flex flex-wrap gap-2">
+          <Button href="/consultant/pcq/contributions" variant="secondary">Contribution history</Button>
+          <Button href="/consultant/pcq/supplemental" variant="secondary">Supplemental templates</Button>
+          <Button type="button" variant="primary" onClick={() => setShowContribution(true)}><Plus className="size-4" /> Suggest a question</Button>
+        </div>
+      </div>
+      <ActiveTemplateView consultationType={consultationType} />
+      {showContribution ? <DetailModal title="Suggest a baseline question" subtitle="Suggestions are reviewed before they are added to the shared baseline." onClose={() => setShowContribution(false)} className="sm:max-w-2xl"><ContributionForm consultationType={consultationType} /></DetailModal> : null}
     </div>
   );
+}
+
+export function SupplementalTemplateManager() {
+  return <MyTemplates />;
 }

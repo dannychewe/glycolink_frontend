@@ -2,6 +2,7 @@
 
 import { cn } from "@/lib/utils/cn";
 import { X } from "lucide-react";
+import { useEffect, useRef } from "react";
 
 type DetailModalProps = Readonly<{
   title: string;
@@ -20,6 +21,50 @@ export function DetailModal({
   footer,
   className,
 }: DetailModalProps) {
+  const dialogRef = useRef<HTMLDivElement>(null);
+  const closeButtonRef = useRef<HTMLButtonElement>(null);
+  const onCloseRef = useRef(onClose);
+
+  useEffect(() => {
+    onCloseRef.current = onClose;
+  }, [onClose]);
+
+  useEffect(() => {
+    const previousOverflow = document.body.style.overflow;
+    const previouslyFocused = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    document.body.style.overflow = "hidden";
+    closeButtonRef.current?.focus();
+
+    function handleKeyDown(event: KeyboardEvent) {
+      if (event.key === "Escape") {
+        event.preventDefault();
+        onCloseRef.current();
+        return;
+      }
+      if (event.key !== "Tab" || !dialogRef.current) return;
+      const focusable = Array.from(dialogRef.current.querySelectorAll<HTMLElement>(
+        'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])',
+      ));
+      if (focusable.length === 0) return;
+      const first = focusable[0];
+      const last = focusable[focusable.length - 1];
+      if (event.shiftKey && document.activeElement === first) {
+        event.preventDefault();
+        last.focus();
+      } else if (!event.shiftKey && document.activeElement === last) {
+        event.preventDefault();
+        first.focus();
+      }
+    }
+
+    document.addEventListener("keydown", handleKeyDown);
+    return () => {
+      document.removeEventListener("keydown", handleKeyDown);
+      document.body.style.overflow = previousOverflow;
+      previouslyFocused?.focus();
+    };
+  }, []);
+
   return (
     <div
       className="fixed inset-0 z-[60] flex items-end justify-center bg-slate-950/55 p-0 sm:items-center sm:p-4"
@@ -29,8 +74,9 @@ export function DetailModal({
       onClick={onClose}
     >
       <div
+        ref={dialogRef}
         className={cn(
-          "relative z-10 flex h-[92vh] w-full flex-col overflow-hidden rounded-t-[1.5rem] border border-border bg-white text-text shadow-subtle sm:h-auto sm:max-h-[90vh] sm:max-w-3xl sm:rounded-[1.5rem]",
+          "relative z-10 flex h-[92vh] w-full flex-col overflow-hidden rounded-t-[1.5rem] border border-border bg-white text-text sm:h-auto sm:max-h-[90vh] sm:max-w-3xl sm:rounded-[1.5rem]",
           className,
         )}
         onClick={(event) => event.stopPropagation()}
@@ -44,6 +90,7 @@ export function DetailModal({
               {subtitle ? <p className="mt-1 break-words text-sm text-muted">{subtitle}</p> : null}
             </div>
             <button
+              ref={closeButtonRef}
               type="button"
               onClick={onClose}
               aria-label={`Close ${title}`}

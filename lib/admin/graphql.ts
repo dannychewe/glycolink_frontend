@@ -392,13 +392,14 @@ export const ADMIN_REJECT_PCQ_QUESTION_CONTRIBUTION_MUTATION = gql`
 `;
 
 export const ADMIN_CREATE_PCQ_TEMPLATE_MUTATION = gql`
-  mutation AdminCreatePCQTemplate($name: String!, $consultationType: String!, $specialtyId: UUID) {
-    createPcqTemplate(name: $name, consultationType: $consultationType, specialtyId: $specialtyId) {
+  mutation AdminCreatePCQTemplate($name: String!, $consultationType: String!, $specialtyId: UUID, $isBaseline: Boolean) {
+    createPcqTemplate(name: $name, consultationType: $consultationType, specialtyId: $specialtyId, isBaseline: $isBaseline) {
       template {
         id
         name
         consultationType
         status
+        isBaseline
         specialtyId
         isGlobal
       }
@@ -441,6 +442,7 @@ export const ADMIN_PCQ_TEMPLATES_QUERY = gql`
       name
       consultationType
       status
+      isBaseline
       specialtyId
       isGlobal
       versions {
@@ -460,6 +462,7 @@ export const ADMIN_PCQ_TEMPLATE_DETAIL_QUERY = gql`
       name
       consultationType
       status
+      isBaseline
       specialtyId
       isGlobal
       versions {

@@ -139,7 +139,7 @@ function RevokeModal({
         onSubmit={(event) => void handleSubmit(event)}
         className="space-y-4"
       >
-        <div className="border border-border p-3 text-sm">
+        <div className="rounded-xl bg-background p-3 text-sm">
           <p className="font-medium text-ink">
             Issued {formatDate(prescription.issuedAt)}
           </p>
@@ -236,7 +236,7 @@ function RenewModal({
           This will create a new prescription with the same medications. The
           original prescription will remain in history.
         </p>
-        <div className="border border-border p-3 text-sm">
+        <div className="rounded-xl bg-background p-3 text-sm">
           <p className="font-medium text-ink">
             Issued {formatDate(prescription.issuedAt)}
           </p>
@@ -285,7 +285,7 @@ export function PatientPrescriptionsTab({
 
   return (
     <div className="min-w-0 space-y-4">
-      <header className="flex flex-wrap items-center justify-between gap-3 border-b border-border pb-3">
+      <header className="flex flex-wrap items-center justify-between gap-3 pb-2">
         <h2 className="flex items-center gap-2 text-base font-semibold text-text">
           <Pill className="size-4 text-primary" />
           Prescriptions
@@ -322,7 +322,7 @@ export function PatientPrescriptionsTab({
       ) : (
         <div className="space-y-3">
           {visible.map((pr) => (
-            <div key={pr.id} className="border border-border">
+            <div key={pr.id} className="overflow-hidden rounded-2xl bg-white">
               <div className="flex flex-wrap items-center justify-between gap-3 p-4">
                 <div className="flex flex-wrap items-center gap-2">
                   <span className="text-sm font-semibold text-ink">
@@ -360,7 +360,7 @@ export function PatientPrescriptionsTab({
                   ) : null}
                 </div>
               </div>
-              <ul className="divide-y divide-border border-t border-border px-4">
+              <ul className="divide-y divide-border/70 border-t border-border/50 px-4">
                 {pr.items.map((item) => (
                   <MedicationRow key={item.id} item={item} />
                 ))}

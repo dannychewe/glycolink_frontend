@@ -39,6 +39,7 @@ import {
 import { OnboardingStepper } from "@/components/patient/onboarding/OnboardingStepper";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { PageHeader } from "@/components/ui/page-header";
 import { DetailModal } from "@/components/ui/detail-modal";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -637,27 +638,14 @@ function ProgrammeSetupForm({
 
   return (
     <div className="space-y-4">
-      <div className="flex flex-wrap items-center gap-3">
-        <Button
-          type="button"
-          size="sm"
-          variant="ghost"
-          onClick={() => {
-            if (dirty && !window.confirm("You have unsaved changes. Leave anyway?")) return;
-            router.push(
-              selectedProgramme
-                ? `/consultant/programmes/${selectedProgramme.id}`
-                : "/consultant/programmes",
-            );
-          }}
-        >
-          <ArrowLeft className="size-4" />
-          Back
-        </Button>
-        <h2 className="min-w-0 break-words text-lg font-semibold leading-snug text-ink">
-          {selectedProgramme ? `Edit: ${selectedProgramme.name}` : "New care programme"}
-        </h2>
-      </div>
+      <PageHeader
+        title={selectedProgramme ? `Edit: ${selectedProgramme.name}` : "New care programme"}
+        breadcrumbs={[{ label: "Care Programmes", href: "/consultant/programmes" }, { label: selectedProgramme ? "Edit programme" : "New programme" }]}
+        actions={<Button type="button" size="sm" variant="secondary" onClick={() => {
+          if (dirty && !window.confirm("You have unsaved changes. Leave anyway?")) return;
+          router.push(selectedProgramme ? `/consultant/programmes/${selectedProgramme.id}` : "/consultant/programmes");
+        }}><ArrowLeft className="size-4" />Back</Button>}
+      />
 
       <Panel>
         <PanelBody className="space-y-5">
@@ -1458,17 +1446,13 @@ function ProgrammeJourneyEditor({ programmeId }: { programmeId: string }) {
   if (!programme) return <div className="mx-auto max-w-3xl p-6 text-sm text-muted">Loading care journey…</div>;
 
   return (
-    <div className="mx-auto min-w-0 max-w-3xl space-y-5 p-4 sm:p-6 [overflow-wrap:anywhere]">
-      <div className="flex min-w-0 flex-wrap items-start justify-between gap-3">
-        <div>
-          <Button type="button" size="sm" variant="secondary" onClick={() => router.push(`/consultant/programmes/${programmeId}`)}><ArrowLeft className="size-4" /> Back to programme</Button>
-          <h1 className="mt-4 text-2xl font-semibold">Edit care journey</h1>
-          <p className="mt-1 text-sm text-muted">{programme.name}</p>
-        </div>
-        <Button type="button" disabled={!canManage || updateState.loading} onClick={() => void save()}>
-          <Save className="size-4" /> {updateState.loading ? "Saving…" : "Save milestones"}
-        </Button>
-      </div>
+    <div className="min-w-0 space-y-5 [overflow-wrap:anywhere]">
+      <PageHeader
+        title="Edit care journey"
+        description={programme.name}
+        breadcrumbs={[{ label: "Care Programmes", href: "/consultant/programmes" }, { label: programme.name, href: `/consultant/programmes/${programmeId}` }, { label: "Care journey" }]}
+        actions={<Button type="button" disabled={!canManage || updateState.loading} onClick={() => void save()}><Save className="size-4" />{updateState.loading ? "Saving…" : "Save milestones"}</Button>}
+      />
 
       <div className="rounded-lg border border-border bg-background px-4 py-3 text-sm text-muted">
         Cohort-start milestones use the cohort start date. Patient-enrolment milestones use that patient’s programme start date. Saving changes the template for future patient schedules; existing patient schedules are left as they are.
@@ -1485,7 +1469,7 @@ function ProgrammeJourneyEditor({ programmeId }: { programmeId: string }) {
         {items.length === 0 ? <PanelEmpty>No milestones yet. Add the first milestone to define this programme’s journey.</PanelEmpty> : (
           <PanelBody className="space-y-4">
             {items.map((item, index) => (
-              <section key={item.id} className="space-y-3 rounded-xl border border-border p-4">
+              <section key={item.id} className="space-y-3 rounded-xl bg-background p-4">
                 <div className="flex items-center justify-between gap-3"><h2 className="text-sm font-semibold">Milestone {index + 1}</h2><Button type="button" size="sm" variant="secondary" disabled={!canManage} aria-label="Remove milestone" onClick={() => { setSaved(false); setItems((current) => current.filter((candidate) => candidate.id !== item.id)); }}><Trash2 className="size-4" /> Remove</Button></div>
                 <div className="grid gap-3 sm:grid-cols-2">
                   <div className="space-y-1.5"><Label htmlFor={`journey-title-${item.id}`}>Title</Label><Input id={`journey-title-${item.id}`} value={item.title} disabled={!canManage} onChange={(event) => updateItem(item.id, { title: event.target.value })} placeholder="e.g. Month 1 progress review" /></div>
@@ -1974,7 +1958,7 @@ function ProgrammeCohortsPanel({ programmeId, canManage }: { programmeId: string
             <Button type="button" size="sm" variant="secondary" disabled={cohortsQuery.loading} onClick={() => void cohortsQuery.refetch()}><RefreshCw className="size-4" /> Try again</Button>
           </div>
         ) : cohorts.length === 0 ? (
-          <PanelEmpty className="rounded-lg border border-dashed border-border">
+          <PanelEmpty className="rounded-xl bg-background">
             {cohortsQuery.loading
               ? "Loading cohorts..."
               : "No cohorts created yet. Create a cohort to group patients by intake period."}
@@ -2234,44 +2218,17 @@ function ProgrammeDetailsView({ programmeId }: { programmeId: string }) {
 
   return (
     <div className="min-w-0 space-y-4 [overflow-wrap:anywhere]">
-      <header className="flex flex-wrap items-center justify-between gap-3 border-b border-border pb-4">
-        <div className="flex min-w-0 items-start gap-3">
-          <Button
-            href="/consultant/programmes"
-            size="sm"
-            variant="ghost"
-            title="Back to programmes"
-            aria-label="Back to programmes"
-            className="size-9 shrink-0 px-0"
-          >
-            <ArrowLeft className="size-4" />
-          </Button>
-          <div className="min-w-0">
-            <div className="flex flex-wrap items-center gap-2">
-              <h1 className="min-w-0 break-words text-xl font-semibold leading-snug text-ink">{programme.name}</h1>
-              <Badge variant={statusVariant(programme.status)}>{titleCase(programme.status)}</Badge>
-            </div>
-            <p className="mt-1 text-sm text-muted">
-              {programme.organization?.name ?? programme.code} |{" "}
-              {formatDateRange(programme.startsAt, programme.endsAt)}
-            </p>
-          </div>
-        </div>
-        <Button
-          type="button"
-          size="sm"
-          disabled={!canEnrolPatients}
-          onClick={() => setEnrolmentModalOpen(true)}
-        >
-          <UserPlus className="size-4" />
-          Enrol patient
-        </Button>
-      </header>
+      <PageHeader
+        title={programme.name}
+        breadcrumbs={[{ label: "Care Programmes", href: "/consultant/programmes" }, { label: programme.name }]}
+        description={<span className="flex flex-wrap items-center gap-2">{programme.organization?.name ?? programme.code}<span aria-hidden="true">·</span>{formatDateRange(programme.startsAt, programme.endsAt)}<Badge variant={statusVariant(programme.status)}>{titleCase(programme.status)}</Badge></span>}
+        actions={<Button type="button" size="sm" disabled={!canEnrolPatients} onClick={() => setEnrolmentModalOpen(true)}><UserPlus className="size-4" />Enrol patient</Button>}
+      />
 
       <div
         role="tablist"
         aria-label="Programme sections"
-        className="flex flex-wrap gap-1 border-b border-border"
+        className="flex gap-1 overflow-x-auto rounded-xl bg-slate-100 p-1"
       >
         {programmePlanTabs.map((tab, index) => (
           <button
@@ -2297,7 +2254,7 @@ function ProgrammeDetailsView({ programmeId }: { programmeId: string }) {
                 event.currentTarget.parentElement?.children[next] as HTMLButtonElement | undefined
               )?.focus();
             }}
-            className={`shrink-0 border-b-2 px-4 py-3 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary/30 ${activeTab === tab.key ? "border-primary text-primary" : "border-transparent text-muted hover:text-text"}`}
+            className={`shrink-0 rounded-lg px-3.5 py-2 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/30 ${activeTab === tab.key ? "bg-white font-semibold text-primary" : "text-slate-600 hover:bg-white/70 hover:text-slate-900"}`}
           >
             {tab.label}
           </button>
@@ -2439,7 +2396,7 @@ function ProgrammeDetailsView({ programmeId }: { programmeId: string }) {
                   </Button>
                 </div>
               </PanelHeader>
-              <PanelBody className="border-b border-border">
+              <PanelBody>
                 <div className="relative max-w-md">
                   <Search className="pointer-events-none absolute left-3 top-3 size-4 text-muted" />
                   <Input
@@ -2469,7 +2426,7 @@ function ProgrammeDetailsView({ programmeId }: { programmeId: string }) {
                 <ul className="divide-y divide-border xl:hidden">
                     {filteredEnrolments.map((enrolment) => <li key={enrolment.id} className="space-y-3 px-5 py-4"><div className="flex flex-wrap items-start justify-between gap-3"><div className="min-w-0 flex-1"><h3 className="break-words font-semibold leading-snug">{enrolment.patient.fullName ?? enrolment.patient.email ?? enrolment.patient.id}</h3><p className="mt-1 break-words text-sm text-muted">Lead clinician: {enrolment.leadProvider?.displayName ?? "Unassigned"}</p></div><Badge variant={statusVariant(enrolment.status)} className="shrink-0">{titleCase(enrolment.status)}</Badge></div><dl className="grid grid-cols-2 gap-3 text-sm sm:max-w-md"><div><dt className="text-xs text-muted">Clinical plan</dt><dd className="mt-1 break-words">{enrolment.carePlanReady ? "Ready" : "Pending"}</dd></div><div><dt className="text-xs text-muted">Shared plans</dt><dd className="mt-1 break-words">{enrolment.hasSharedPlanAccess ? "Access active" : "Locked"}</dd></div><div className="col-span-2 flex justify-end"><Button type="button" size="sm" variant="secondary" onClick={() => setSelectedEnrolmentId(enrolment.id)}><Eye className="size-4" /> Manage</Button></div></dl></li>)}
                   </ul>
-                <div className="hidden overflow-x-auto border-t border-border xl:block" role="region" aria-label="Enrolled patients" tabIndex={0}>
+                <div className="hidden overflow-x-auto xl:block" role="region" aria-label="Enrolled patients" tabIndex={0}>
                   <table className="w-full min-w-[800px] table-fixed text-left text-sm">
                     <thead className="bg-background text-xs font-semibold uppercase tracking-wide text-muted">
                       <tr><th scope="col" className="w-[28%] px-4 py-3">Patient</th><th scope="col" className="w-[22%] px-3 py-3">Lead clinician</th><th scope="col" className="px-3 py-3">Status</th><th scope="col" className="px-3 py-3">Clinical plan</th><th scope="col" className="px-3 py-3">Shared plans</th><th scope="col" className="px-3 py-3 text-right">Action</th></tr>
@@ -2491,7 +2448,7 @@ function ProgrammeDetailsView({ programmeId }: { programmeId: string }) {
 
         {activeTab === "journey" ? (
           <div className="space-y-3">
-            <div className="flex gap-1" role="group" aria-label="Care journey view">
+            <div className="flex w-fit gap-1 rounded-xl bg-slate-100 p-1" role="group" aria-label="Care journey view">
               <Button
                 type="button"
                 size="sm"

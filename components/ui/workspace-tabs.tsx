@@ -19,7 +19,7 @@ export function WorkspaceTabs<T extends string>({
     <div
       role="tablist"
       aria-label={label}
-      className="flex gap-1 overflow-x-auto border-b border-border"
+      className="flex gap-1 overflow-x-auto rounded-xl bg-slate-100 p-1"
     >
       {tabs.map((tab, index) => (
         <button
@@ -47,7 +47,7 @@ export function WorkspaceTabs<T extends string>({
                 | undefined
             )?.focus();
           }}
-          className={`flex shrink-0 items-center gap-2 border-b-2 px-4 py-3 text-sm font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary/30 ${value === tab.key ? "border-primary text-primary" : "border-transparent text-muted hover:text-text"}`}
+          className={`flex shrink-0 items-center gap-2 rounded-lg px-3.5 py-2 text-sm font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/30 ${value === tab.key ? "bg-white font-semibold text-primary" : "text-slate-600 transition-colors hover:bg-white/70 hover:text-slate-900"}`}
         >
           {tab.label}
           {tab.count !== undefined ? (

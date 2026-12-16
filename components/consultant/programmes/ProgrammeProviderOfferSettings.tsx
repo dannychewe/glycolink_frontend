@@ -60,7 +60,7 @@ export function ProgrammeProviderOfferSettings({
 
   return (
     <section
-      className="mt-5 space-y-4 border-t border-border px-5 py-5"
+      className="mt-5 space-y-4 rounded-xl bg-background p-5"
       aria-label="Provider enrolment offers"
     >
       <h2 className="text-base font-semibold text-text">
