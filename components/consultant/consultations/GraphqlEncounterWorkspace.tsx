@@ -1,6 +1,7 @@
 "use client";
 
 import { FormEvent, useEffect, useState } from "react";
+import Link from "next/link";
 import { useMutation, useQuery } from "@apollo/client";
 import {
   FileText, Stethoscope, Activity, ListChecks, MessageSquare,
@@ -682,7 +683,7 @@ export function GraphqlEncounterWorkspace({ encounterId }: { encounterId: string
       {isFinalized ? (
         <div className="rounded-xl bg-success/10 px-4 py-3.5 text-sm text-success">
           This encounter is finalized. You can now issue prescriptions and lab orders from the{" "}
-          <a href="/consultant/appointments" className="font-medium underline">appointments page</a>.
+          <Link href="/consultant/appointments" className="font-medium underline">appointments page</Link>.
           Use the Amendments tab to add corrections to these notes.
         </div>
       ) : null}
